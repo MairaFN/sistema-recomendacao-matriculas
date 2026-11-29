@@ -2,9 +2,9 @@
     python -m banco.criar_tabelas             # cria as tabelas e carrega os dados
     python -m banco.criar_tabelas --recriar   # apaga o banco e recria do zero
 """
-import argparse
 import json
 import os
+import sys
 import openpyxl
 from banco.conexao import obter_conexao, DB_PATH
 
@@ -42,8 +42,8 @@ def carregar_disciplinas(conn):
         lista = json.load(f)['disciplinas']
 
     for d in lista:
-        periodo = d['periodo'] or None
-        tipo = 'obrigatoria' if periodo else 'optativa'
+        periodo = d['periodo']
+        tipo = 'obrigatoria' if periodo > 0 else 'optativa'
         conn.execute("""
             INSERT INTO disciplinas (codigo, nome, tipo, periodo, carga_horaria, peso)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -63,7 +63,6 @@ def carregar_disciplinas(conn):
 
 
 def ler_celula(texto):
-    """'Lógica para Computação | Geovanne [A02]' -> ('Lógica para Computação', 'Geovanne', 'A02')."""
     if '|' not in texto or '[' not in texto:
         return None
     nome, resto = texto.split('|')
@@ -133,23 +132,18 @@ def carregar_horarios(conn, caminho, codigos):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Cria o banco de dados do projeto.")
-    parser.add_argument('--recriar', action='store_true', help="apaga o banco e recria do zero")
-    parser.add_argument('--planilha', default=EXCEL_PATH, help="caminho da planilha de horários")
-    args = parser.parse_args()
-
-    if args.recriar and os.path.exists(DB_PATH):
+    if '--recriar' in sys.argv and os.path.exists(DB_PATH):
         os.remove(DB_PATH)
 
     conn = obter_conexao()
     try:
         print("Iniciando a criação do banco de dados...")
         with open(ESQUEMA_PATH, encoding='utf-8') as f:
-            conn.executescript(f.read())                  #cria as tabelas
+            conn.executescript(f.read())
 
-        with conn:                                        #grava tudo
+        with conn:
             codigos = carregar_disciplinas(conn)
-            carregar_horarios(conn, args.planilha, codigos)
+            carregar_horarios(conn, EXCEL_PATH, codigos)
         print("Banco configurado com sucesso e pronto para uso!")
     except Exception as e:
         print(f"Erro ao configurar banco: {e}")
