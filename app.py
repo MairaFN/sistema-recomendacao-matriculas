@@ -1,6 +1,7 @@
 
 import streamlit as st
 from banco.conexao import obter_conexao
+import json
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -8,18 +9,15 @@ st.set_page_config(
 )
 
 st.sidebar.title("Sistema de Matrícula")
-
 pagina = st.sidebar.radio("Navegação", ["Histórico acadêmico", "Disponibilidade", "Resultado"] )
+
+ARQUIVO_DADOS = "dados_aluno.json"
 
 # 1 - COLETAR AS INFORMAÇÕES DAS DISCIPLINAS DO BANCO 
 conexao_banco = obter_conexao()
 disciplinas = conexao_banco.execute("""SELECT * FROM disciplinas""").fetchall()
 conexao_banco.close()
 disciplinas = [dict(disciplina) for disciplina in disciplinas]
-
-print("DISCIPLINAS CARREGADAS DO BANCO:")
-for disciplina in disciplinas:
-    print(disciplina, '\n')
 
 # 2 - INICIALIZAR OS DADOS DO HISTÓRICO
 if "historico" not in st.session_state:
@@ -101,7 +99,7 @@ if pagina == "Histórico acadêmico":
     obrigatorias_concluidas = sum(st.session_state.historico.get(disciplina["codigo"], "Pendente") == "Concluída" for lista in disciplinas_por_periodo.values() for disciplina in lista)
     obrigatorias_pendentes = total_obrigatorias - obrigatorias_concluidas
 
-    horas_optativas_concluidas = sum(d["carga_horaria"] for d in disciplinas_optativas if st.session_state.historico.get(d["codigo"], "Pendente") == "Concluída")
+    horas_optativas_concluidas = sum(disciplina["carga_horaria"] for disciplina in disciplinas_optativas if st.session_state.historico.get(disciplina["codigo"], "Pendente") == "Concluída")
     horas_restantes = max(0, 300 - horas_optativas_concluidas)
 
     st.subheader("Resumo do histórico")
@@ -129,15 +127,55 @@ if pagina == "Histórico acadêmico":
 # 5 - PÁGINA DE ENTRADA DA DISPOLIBILIDADE DE HORÁRIO DO ALUNO
 elif pagina == "Disponibilidade":
 
-    st.title("Disponibilidade")
-    st.write(
-        "Página destinada à configuração da disponibilidade do aluno para cursar disciplinas."
-    )
+    st.title("Disponibilidade de Horários")
+    st.write("Configure os horários em que você pode cursar disciplinas.")
+
+    dias_semana = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]
+    horarios = ["08:00 às 10:00", "10:00 às 12:00"]
+
+    disponibilidade = {}
+
+    col1, col2, col3 = st.columns([2, 1, 1])
+    col1.markdown("**Dia da semana**")
+    col2.markdown("**08h–10h**")
+    col3.markdown("**10h–12h**")
+
+    for dia in dias_semana:
+        col1, col2, col3 = st.columns([2, 1, 1])
+        col1.write(dia)
+
+        disponibilidade[dia] = [horarios[indice] for indice, coluna in enumerate([col2, col3]) if coluna.checkbox("Disponível", key=f"{dia}_{indice}", label_visibility="collapsed")]
+
+    st.divider()
+
+    st.subheader("Carga horária desejada")
+    col1, col2 = st.columns(2)
+    carga_minima = col1.number_input("Carga horária mínima (horas)", 30, 300, 60, 30)
+    carga_maxima = col2.number_input("Carga horária máxima (horas)", 60, 420, 300, 30)
+
+    st.divider()
+
+    if st.button("Salvar informações", type="primary"):
+        if carga_minima > carga_maxima:
+            st.error("A carga horária mínima não pode ser maior que a máxima.")
+
+        else:
+            dados_aluno = {"historico_academico": st.session_state.historico, "disponibilidade": disponibilidade, "carga_horaria_minima": carga_minima, "carga_horaria_maxima": carga_maxima}
+
+            with open(ARQUIVO_DADOS, "w", encoding="utf-8") as arquivo:
+                json.dump(dados_aluno, arquivo, ensure_ascii=False, indent=4)
+
+            st.success("Informações salvas com sucesso!")
+
+            st.download_button(
+                label="Baixar dados coletados",
+                data=json.dumps(dados_aluno, ensure_ascii=False, indent=4),
+                file_name="dados_aluno.json",
+                mime="application/json"
+            )
 
 # 6 - PÁGINA DE SAÍDA DO HORÁRIO DO ALUNO 
 elif pagina == "Resultado":
 
     st.title("Resultado")
-    st.write(
-        "Página destinada à exibição da sugestão de matrícula."
-    )
+    st.write("Página destinada à exibição da sugestão de matrícula.")
