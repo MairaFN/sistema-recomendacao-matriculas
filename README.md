@@ -206,8 +206,8 @@ Como o banco de dados `disciplinas.db` é um arquivo binário, o editor de texto
 
 ## 📋 Funcionalidades Previstas
 
-- [ ] Cadastro e consulta de disciplinas.
-- [ ] Registro do histórico acadêmico.
+- [✔️] Cadastro e consulta de disciplinas.
+- [✔️] Registro do histórico acadêmico.
 - [ ] Verificação automática de pré-requisitos.
 - [ ] Identificação de disciplinas disponíveis.
 - [ ] Geração de combinações de matrículas.
