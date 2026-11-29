@@ -188,7 +188,8 @@ sistema-recomendacao-de-matriculas/
 ### 6. Executar a Criação do Banco de Dados
 Para processar o JSON, ler a planilha e criar as tabelas no SQLite, execute o módulo a partir da raiz do projeto:
 ```bash
-python -m banco.criar_tabelas
+  python -m banco.criar_tabelas             # cria as tabelas e carrega os dados
+  python -m banco.criar_tabelas --recriar   # apaga o banco e recria do zero
 ```
 > **Sucesso:** Se tudo ocorrer bem, você verá a mensagem de que os dados foram carregados e o arquivo `disciplinas.db` aparecerá dentro da pasta `banco/`.
 

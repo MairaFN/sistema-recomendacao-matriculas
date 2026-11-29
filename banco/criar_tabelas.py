@@ -14,24 +14,26 @@ JSON_PATH = os.path.join(BASE_DIR, 'dados', 'disciplinas.json')
 EXCEL_PATH = os.path.join(BASE_DIR, 'dados', 'Horário.xlsx')
 
 NOMES_DIFERENTES = {
-   "Algebra Linear": "ÁLGEBRA LINEAR",
-    "Labratório de Programação II": "LABORATÓRIO DE PROGRAMAÇÃO II",
-    "Labratório de Programação": "LABORATÓRIO DE PROGRAMAÇÃO II",
-    "Álgebra Vetorial e Geometria Analitica": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
-    "Algebra Vetorial e Geometria Analitica": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
-    "Fisica para Computação": "FÍSICA PARA COMPUTAÇÃO",
-    "Sistemas Distribuidos": "SISTEMAS DISTRIBUÍDOS",
-    "Cálculo Numérico": "CÁLCULO NUMERICO",
+    "ALGEBRA LINEAR": "ÁLGEBRA LINEAR",
+    "LABORATÓRIO DE PROGRAMAÇÃO II": "LABORATÓRIO DE PROGRAMAÇÃO II",
+    "LABORATÓRIO DE PROGRAMAÇÃO": "LABORATÓRIO DE PROGRAMAÇÃO II",
+    "ÁLGBRA VETORIAL E GEOMETRIA ANALÍTICA": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
+    "ALGEBRA VETORIAL E GEOMETRIA ANALÍTICA": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
+    "FÍSICA PARA COMPUTAÇÃO": "FÍSICA PARA COMPUTAÇÃO",
+    "SISTEMAS DISTRIBUÍDOS": "SISTEMAS DISTRIBUÍDOS",
+    "CÁLCULO NUMÉRICO": "CÁLCULO NUMERICO",
     "Projeto Interface Homem Computador": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
-    "Projeto Interface Homem - Computador": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
+    "PROJETO INTERFACE HOMEM - COMPUTADOR": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
     "Leitura e Produção de Textos II": "LEITURA E PRODUÇÃO DE TEXTO II",
     "Leitura e Produção de Textos": "LEITURA E PRODUÇÃO DE TEXTO",
-    "Introdução à Computação": "INTRODUÇÃO A COMPUTAÇÃO",
+    "INTRODUÇÃO À COMPUTAÇÃO": "INTRODUÇÃO A COMPUTAÇÃO",
     "Banco de Dados": "BANCO DE DADOS I",
     "Engenharia de Software": "ENGENHARIA DE SOFTWARE I",
-    "Laboratório de Engenharia de Software": "LABORATÓRIO DE ENGENHARIA DE SOFTWARE I",
+    "LABORATÓRIO DE ENGENHARIA DE SOFTWARE": "LABORATÓRIO DE ENGENHARIA DE SOFTWARE I",
     "Tópicos Especiais em Engenharia de Software": "TÓPICOS ESPECIAIS EM ENGENHARIA DE SOFTWARE I",
     "Tópicos Especiais em Banco de Dados": "TÓPICOS ESPECIAIS EM BANCO DE DADOS I",
+    "LEITURA E PRODUÇÃO DE TEXTOS I": "LEITURA E PRODUÇÃO DE TEXTO",
+    "MÉTODOS AVANÇADOS EM PROGRAMAÇÃO": "MÉTODOS AVANÇADOS DE PROGRAMAÇÃO",
 }
 
 
