@@ -163,7 +163,7 @@ python -m venv .venv
 ### 4. Instalar as Dependências
 Com o ambiente ativado, instale as bibliotecas necessárias para a leitura dos dados (como o `openpyxl` para ler planilhas Excel):
 ```bash
-pip install openpyxl
+pip install streamlit openpyxl
 # Ou, se já tiver atualizado o arquivo requirements.txt:
 # pip install -r requirements.txt
 ```
@@ -216,6 +216,40 @@ Como o banco de dados `disciplinas.db` é um arquivo binário, o editor de texto
 - [ ] Recomendação da melhor grade curricular.
 - [ ] Apresentação das justificativas da recomendação.
 - [ ] Registro de feedback para melhoria das recomendações.
+
+### 7. Executar a Interface Web com Streamlit
+
+Após configurar o ambiente virtual, instalar as dependências e criar o banco de dados, é possível executar a interface web do sistema utilizando o Streamlit.
+
+O Streamlit será responsável por apresentar a interface de interação com o estudante, permitindo futuramente consultar disciplinas, visualizar recomendações de matrícula e acompanhar sua grade curricular.
+
+#### 7.1 Executar o Streamlit
+
+Abra o terminal integrado do VS Code, certifique-se de estar na pasta raiz do projeto e execute:
+
+```bash
+streamlit run app.py
+```
+
+Após executar o comando, o Streamlit iniciará um servidor local e disponibilizará a aplicação no navegador.
+
+Normalmente, o endereço será:
+
+```text
+http://localhost:8501
+```
+
+Caso o navegador não abra automaticamente, copie esse endereço e cole na barra de navegação.
+
+**Importante:** o arquivo `app.py` deve estar na raiz do projeto. É nele que será desenvolvida a interface principal do Sistema Inteligente de Recomendação de Matrículas.
+
+#### 7.2 Encerrar a aplicação
+
+Para interromper a execução do servidor Streamlit, volte ao terminal onde a aplicação está rodando e pressione:
+
+```text
+Ctrl + C
+```
 
 ## 🔮 Trabalhos Futuros
 
