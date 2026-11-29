@@ -1,175 +1,160 @@
-import os
+"""
+    python -m banco.criar_tabelas             # cria as tabelas e carrega os dados
+    python -m banco.criar_tabelas --recriar   # apaga o banco e recria do zero
+"""
+import argparse
 import json
-import sqlite3
+import os
 import openpyxl
-from banco.conexao import obter_conexao
+from banco.conexao import obter_conexao, DB_PATH
 
-# Caminhos dos arquivos de dados relativos à raiz do projeto
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ESQUEMA_PATH = os.path.join(BASE_DIR, 'banco', 'esquema.sql')
 JSON_PATH = os.path.join(BASE_DIR, 'dados', 'disciplinas.json')
 EXCEL_PATH = os.path.join(BASE_DIR, 'dados', 'Horário.xlsx')
 
-# Dicionário para corrigir as divergências de grafia entre a planilha e o JSON
-MAPEAMENTO_PLANILHA_JSON = {
-    "Algebra Linear": "ÁLGEBRA LINEAR",
+NOMES_DIFERENTES = {
+   "Algebra Linear": "ÁLGEBRA LINEAR",
     "Labratório de Programação II": "LABORATÓRIO DE PROGRAMAÇÃO II",
-    "Estrutura de Dados": "ESTRUTURAS DE DADOS"
+    "Labratório de Programação": "LABORATÓRIO DE PROGRAMAÇÃO II",
+    "Álgebra Vetorial e Geometria Analitica": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
+    "Algebra Vetorial e Geometria Analitica": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
+    "Fisica para Computação": "FÍSICA PARA COMPUTAÇÃO",
+    "Sistemas Distribuidos": "SISTEMAS DISTRIBUÍDOS",
+    "Cálculo Numérico": "CÁLCULO NUMERICO",
+    "Projeto Interface Homem Computador": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
+    "Projeto Interface Homem - Computador": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
+    "Leitura e Produção de Textos II": "LEITURA E PRODUÇÃO DE TEXTO II",
+    "Leitura e Produção de Textos": "LEITURA E PRODUÇÃO DE TEXTO",
+    "Introdução à Computação": "INTRODUÇÃO A COMPUTAÇÃO",
+    "Banco de Dados": "BANCO DE DADOS I",
+    "Engenharia de Software": "ENGENHARIA DE SOFTWARE I",
+    "Laboratório de Engenharia de Software": "LABORATÓRIO DE ENGENHARIA DE SOFTWARE I",
+    "Tópicos Especiais em Engenharia de Software": "TÓPICOS ESPECIAIS EM ENGENHARIA DE SOFTWARE I",
+    "Tópicos Especiais em Banco de Dados": "TÓPICOS ESPECIAIS EM BANCO DE DADOS I",
 }
 
-def criar_esquema(cursor):
-    cursor.executescript("""
-        CREATE TABLE IF NOT EXISTS disciplinas (
-          codigo TEXT PRIMARY KEY,
-          nome TEXT NOT NULL,
-          periodo INTEGER NOT NULL,
-          carga_horaria INTEGER NOT NULL,
-          peso INTEGER NOT NULL
-        );
 
-        CREATE TABLE IF NOT EXISTS pre_requisitos (
-          disciplina_codigo TEXT NOT NULL REFERENCES disciplinas(codigo),
-          requisito_codigo TEXT NOT NULL REFERENCES disciplinas(codigo),
-          PRIMARY KEY (disciplina_codigo, requisito_codigo)
-        );
+def carregar_disciplinas(conn):
+    with open(JSON_PATH, encoding='utf-8') as f:
+        lista = json.load(f)['disciplinas']
 
-        CREATE TABLE IF NOT EXISTS horarios (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          codigo TEXT REFERENCES disciplinas(codigo),
-          semestre TEXT NOT NULL,
-          curso TEXT NOT NULL,
-          periodo_oferta INTEGER,
-          dia TEXT NOT NULL,
-          inicio TEXT NOT NULL,
-          fim TEXT NOT NULL,
-          professor TEXT,
-          sala TEXT
-        );
+    for d in lista:
+        periodo = d['periodo'] or None
+        tipo = 'obrigatoria' if periodo else 'optativa'
+        conn.execute("""
+            INSERT INTO disciplinas (codigo, nome, tipo, periodo, carga_horaria, peso)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(codigo) DO UPDATE SET
+                nome = excluded.nome, tipo = excluded.tipo, periodo = excluded.periodo,
+                carga_horaria = excluded.carga_horaria, peso = excluded.peso
+        """, (d['codigo'], d['nome'], tipo, periodo, d['carga_horaria'], d['peso']))
 
-        CREATE TABLE IF NOT EXISTS estudantes (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          nome TEXT NOT NULL
-        );
+    conn.execute("DELETE FROM pre_requisitos")
+    for d in lista:
+        for requisito in d['pre_requisitos']:
+            conn.execute("INSERT INTO pre_requisitos (disciplina_codigo, requisito_codigo) VALUES (?, ?)",
+                         (d['codigo'], requisito))
 
-        CREATE TABLE IF NOT EXISTS historico (
-          estudante_id INTEGER NOT NULL REFERENCES estudantes(id),
-          codigo TEXT NOT NULL REFERENCES disciplinas(codigo),
-          situacao TEXT NOT NULL CHECK (situacao IN ('aprovado', 'reprovado')),
-          PRIMARY KEY (estudante_id, codigo)
-        );
+    print(f"JSON processado: {len(lista)} disciplinas carregadas.")
+    return {d['nome'].upper(): d['codigo'] for d in lista}
 
-        CREATE TABLE IF NOT EXISTS preferencias (
-          estudante_id INTEGER PRIMARY KEY REFERENCES estudantes(id),
-          turno TEXT NOT NULL,
-          carga_maxima INTEGER NOT NULL,
-          priorizar_atraso INTEGER NOT NULL
-        );
 
-        CREATE TABLE IF NOT EXISTS feedback (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          estudante_id INTEGER NOT NULL REFERENCES estudantes(id),
-          codigo TEXT NOT NULL REFERENCES disciplinas(codigo),
-          semestre TEXT NOT NULL,
-          aceitou INTEGER NOT NULL
-        );
-    """)
+def ler_celula(texto):
+    """'Lógica para Computação | Geovanne [A02]' -> ('Lógica para Computação', 'Geovanne', 'A02')."""
+    if '|' not in texto or '[' not in texto:
+        return None
+    nome, resto = texto.split('|')
+    professor, sala = resto.split('[')
+    return nome.strip(), professor.strip(), sala.replace(']', '').strip()
 
-def carregar_json(cursor):
-    if not os.path.exists(JSON_PATH):
-        print(f"Arquivo não encontrado: {JSON_PATH}")
-        return {}
 
-    with open(JSON_PATH, 'r', encoding='utf-8') as f:
-        dados_json = json.load(f)
+def turno_do_horario(inicio):
+    if inicio < '12:00':
+        return 'manha'
+    if inicio < '18:00':
+        return 'tarde'
+    return 'noite'
 
-    nome_para_codigo = {}
 
-    lista_disciplinas = dados_json.get('disciplinas', [])
-
-    for disc in lista_disciplinas:
-        codigo = disc['codigo']
-        nome = disc['nome']
-        
-        # Guardar no dicionário para o cruzamento com o Excel
-        nome_para_codigo[nome.upper()] = codigo
-        
-        cursor.execute("""
-            INSERT OR IGNORE INTO disciplinas (codigo, nome, periodo, carga_horaria, peso)
-            VALUES (?, ?, ?, ?, ?)
-        """, (codigo, nome, disc.get('periodo', 0), disc['carga_horaria'], disc['peso']))
-        
-        for req in disc.get('pre_requisitos', []):
-            cursor.execute("""
-                INSERT OR IGNORE INTO pre_requisitos (disciplina_codigo, requisito_codigo)
-                VALUES (?, ?)
-            """, (codigo, req))
-            
-    print(f"JSON processado: {len(lista_disciplinas)} disciplinas carregadas.")
-    return nome_para_codigo
-
-def limpar_celula_planilha(texto):
-    if not texto or not isinstance(texto, str):
-        return None, None, None
-    # Lógica simplificada para extrair: "Nome | Professor [Sala]"
-    partes = texto.split('|')
-    nome_disciplina = partes[0].strip()
-    professor = partes[1].split('[')[0].strip() if len(partes) > 1 else None
-    sala = texto.split('[')[1].replace(']', '').strip() if '[' in texto else None
-    return nome_disciplina, professor, sala
-
-def carregar_planilha(cursor, nome_para_codigo):
-    if not os.path.exists(EXCEL_PATH):
-        print(f"Planilha não encontrada: {EXCEL_PATH}")
+def carregar_horarios(conn, caminho, codigos):
+    if not os.path.exists(caminho):
+        print(f"[AVISO] Planilha não encontrada: {caminho}")
         return
 
-    wb = openpyxl.load_workbook(EXCEL_PATH, data_only=True)
-    sheet = wb.active
+    sheet = openpyxl.load_workbook(caminho, data_only=True).active
+    semestre = sheet['A1'].value.split()[-1]
+    conn.execute("DELETE FROM horarios WHERE turma_id IN (SELECT id FROM turmas WHERE semestre = ?)", (semestre,))
+    conn.execute("DELETE FROM turmas WHERE semestre = ?", (semestre,))
 
-    # Exemplo genérico de captura:
-    colunas_dias = {'D': 'Segunda', 'E': 'Terça', 'F': 'Quarta', 'G': 'Quinta', 'H': 'Sexta'}
-    
-    print("Atenção: A extração da planilha precisa ter as linhas (min_row, max_row) ajustadas no código de acordo com o arquivo final.")
-    
-    """
-    for row in range(5, 50):  # Ajuste os limites reais do seu Excel
-        horario_texto = sheet[f'B{row}'].value
-        periodo_texto = sheet[f'C{row}'].value
-        
-        if not horario_texto or "às" not in horario_texto:
+    turmas = {}
+    inicio = fim = None
+    for linha in range(3, sheet.max_row + 1):
+        janela = str(sheet.cell(linha, 2).value)
+        if ':' in janela:
+            inicio, fim = janela.split(' às ')
+
+        periodo_texto = sheet.cell(linha, 3).value
+        if not periodo_texto or not periodo_texto.endswith('CC'):
             continue
-            
-        inicio, fim = [x.strip() for x in horario_texto.split('às')]
-        periodo_oferta = int(''.join(filter(str.isdigit, str(periodo_texto)))) if periodo_texto else 0
+        periodo = int(periodo_texto.split('º')[0])
 
-        for col, dia in colunas_dias.items():
-            celula = sheet[f'{col}{row}'].value
-            if celula:
-                nome_bruto, professor, sala = limpar_celula_planilha(celula)
-                
-                # Trata a string para buscar o código no dicionário gerado pelo JSON
-                nome_busca = MAPEAMENTO_PLANILHA_JSON.get(nome_bruto, nome_bruto).upper()
-                codigo = nome_para_codigo.get(nome_busca)
-                
-                if codigo:
-                    cursor.execute('''
-                        INSERT INTO horarios (codigo, semestre, curso, periodo_oferta, dia, inicio, fim, professor, sala)
-                        VALUES (?, '2026.2', 'CC', ?, ?, ?, ?, ?, ?)
-                    ''', (codigo, periodo_oferta, dia, inicio, fim, professor, sala))
-    """
-    print("Planilha de horários processada (lógica comentada aguardando calibração de linhas).")
+        for coluna in range(4, 9):
+            texto = sheet.cell(linha, coluna).value
+            if not texto or texto == '-':
+                continue
+            celula = ler_celula(texto)
+            if celula is None:
+                print(f"[AVISO] Célula fora do padrão (linha {linha}): {texto}")
+                continue
+            nome, professor, sala = celula
+            nome = nome.upper()
+            nome = NOMES_DIFERENTES.get(nome, nome)
+            codigo = codigos.get(nome)
+            if codigo is None:
+                print(f"[AVISO] Disciplina da planilha não encontrada no JSON: {nome}")
+                continue
 
-if __name__ == "__main__":
+            if (codigo, periodo) not in turmas:
+                conn.execute("INSERT OR IGNORE INTO professores (nome) VALUES (?)", (professor,))
+                professor_id = conn.execute("SELECT id FROM professores WHERE nome = ?", (professor,)).fetchone()[0]
+                cursor = conn.execute(
+                    "INSERT INTO turmas (disciplina_codigo, semestre, periodo_oferta, professor_id) VALUES (?, ?, ?, ?)",
+                    (codigo, semestre, periodo, professor_id))
+                turmas[(codigo, periodo)] = cursor.lastrowid
+
+            conn.execute(
+                "INSERT INTO horarios (turma_id, dia_semana, inicio, fim, turno, sala) VALUES (?, ?, ?, ?, ?, ?)",
+                (turmas[(codigo, periodo)], coluna - 3, inicio, fim, turno_do_horario(inicio), sala))
+
+    print(f"Planilha processada (semestre {semestre}): {len(turmas)} turmas carregadas.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Cria o banco de dados do projeto.")
+    parser.add_argument('--recriar', action='store_true', help="apaga o banco e recria do zero")
+    parser.add_argument('--planilha', default=EXCEL_PATH, help="caminho da planilha de horários")
+    args = parser.parse_args()
+
+    if args.recriar and os.path.exists(DB_PATH):
+        os.remove(DB_PATH)
+
     conn = obter_conexao()
-    cursor = conn.cursor()
-    
     try:
         print("Iniciando a criação do banco de dados...")
-        criar_esquema(cursor)
-        mapa_codigos = carregar_json(cursor)
-                
-        conn.commit()
-        print(" Banco configurado com sucesso e pronto para uso!")
+        with open(ESQUEMA_PATH, encoding='utf-8') as f:
+            conn.executescript(f.read())                  #cria as tabelas
+
+        with conn:                                        #grava tudo
+            codigos = carregar_disciplinas(conn)
+            carregar_horarios(conn, args.planilha, codigos)
+        print("Banco configurado com sucesso e pronto para uso!")
     except Exception as e:
-        conn.rollback()
-        print(f" Erro ao configurar banco: {e}")
+        print(f"Erro ao configurar banco: {e}")
+        print("Se o banco foi criado por uma versão antiga do esquema, rode com --recriar.")
     finally:
         conn.close()
+
+
+if __name__ == "__main__":
+    main()
