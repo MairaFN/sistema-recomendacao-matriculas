@@ -14,10 +14,15 @@ pagina = st.sidebar.radio("Navegação", ["Histórico acadêmico", "Disponibilid
 ARQUIVO_DADOS = "dados_aluno.json"
 
 # 1 - COLETAR AS INFORMAÇÕES DAS DISCIPLINAS DO BANCO 
-conexao_banco = obter_conexao()
-disciplinas = conexao_banco.execute("""SELECT * FROM disciplinas""").fetchall()
-conexao_banco.close()
-disciplinas = [dict(disciplina) for disciplina in disciplinas]
+@st.cache_data
+def carregar_disciplinas():
+    conexao_banco = obter_conexao()
+    disciplinas = conexao_banco.execute("""SELECT * FROM disciplinas""").fetchall()
+    conexao_banco.close()
+
+    return [dict(disciplina) for disciplina in disciplinas]
+
+disciplinas = carregar_disciplinas()
 
 # 2 - INICIALIZAR OS DADOS DO HISTÓRICO
 if "historico" not in st.session_state:
