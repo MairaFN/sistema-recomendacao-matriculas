@@ -3,6 +3,7 @@ import streamlit as st
 from banco.conexao import obter_conexao
 import json
 from agente.historico import analisar_historico
+from agente.historico import gerar_historico_analisado
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -171,14 +172,13 @@ elif pagina == "Disponibilidade":
             with open(ARQUIVO_DADOS, "w", encoding="utf-8") as arquivo:
                 json.dump(dados_aluno, arquivo, ensure_ascii=False, indent=4)
 
+            gerar_historico_analisado()
+
             st.success("Informações salvas com sucesso!")
 
-            st.download_button(
-                label="Baixar dados coletados",
-                data=json.dumps(dados_aluno, ensure_ascii=False, indent=4),
-                file_name="dados_aluno.json",
-                mime="application/json"
-            )
+            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno, ensure_ascii=False, indent=4), file_name="dados_aluno.json", mime="application/json")
+            
+            
 
 # 6 - PÁGINA DE SAÍDA DO HORÁRIO DO ALUNO 
 elif pagina == "Resultado":
