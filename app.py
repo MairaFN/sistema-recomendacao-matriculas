@@ -2,6 +2,7 @@
 import streamlit as st
 from banco.conexao import obter_conexao
 import json
+from agente.historico import analisar_historico
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -184,3 +185,6 @@ elif pagina == "Resultado":
 
     st.title("Resultado")
     st.write("Página destinada à exibição da sugestão de matrícula.")
+    analise = analisar_historico(st.session_state.historico, disciplinas)
+
+    
