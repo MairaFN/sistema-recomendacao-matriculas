@@ -4,8 +4,6 @@ from banco.conexao import obter_conexao
 import json
 from agente.historico import analisar_historico
 from agente.historico import gerar_historico_analisado
-import os
-from agente.historico import analisar_historico, separar_por_disponibilidade
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -28,9 +26,18 @@ def carregar_disciplinas():
 
 disciplinas = carregar_disciplinas()
 
-# 2 - INICIALIZAR OS DADOS DO HISTÓRICO
+# 2 - INICIALIZAR OS DADOS DO DISCENTE
 if "historico" not in st.session_state:
     st.session_state.historico = {}
+
+if "disponibilidade" not in st.session_state:
+    st.session_state.disponibilidade = {}
+
+if "carga_minima" not in st.session_state:
+    st.session_state.carga_minima = 60
+
+if "carga_maxima" not in st.session_state:
+    st.session_state.carga_maxima = 300
 
 for disciplina in disciplinas:
     codigo = disciplina["codigo"]
@@ -140,36 +147,52 @@ elif pagina == "Disponibilidade":
     st.write("Configure os horários em que você pode cursar disciplinas.")
 
     dias_semana = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]
-    horarios = ["08:00 às 10:00", "10:00 às 12:00"]
 
-    disponibilidade = {}
+    horarios = ["08:00 às 10:00", "10:00 às 12:00", "18:00 às 20:00", "20:00 às 22:00"]
 
-    col1, col2, col3 = st.columns([2, 1, 1])
-    col1.markdown("**Dia da semana**")
-    col2.markdown("**08h–10h**")
-    col3.markdown("**10h–12h**")
+
+    if "disponibilidade" not in st.session_state:
+        st.session_state.disponibilidade = {dia: [] for dia in dias_semana}
+
+    if "carga_minima" not in st.session_state:
+        st.session_state.carga_minima = 60
+
+    if "carga_maxima" not in st.session_state:
+        st.session_state.carga_maxima = 300
+
+    disponibilidade = st.session_state.disponibilidade
+
+    colunas = st.columns([2, 1, 1, 1, 1])
+    colunas[0].markdown("**Dia da semana**")
+
+    for indice, horario in enumerate(horarios):
+        colunas[indice + 1].markdown(f"**{horario}**")
 
     for dia in dias_semana:
-        col1, col2, col3 = st.columns([2, 1, 1])
-        col1.write(dia)
+        colunas = st.columns([2, 1, 1, 1, 1])
+        colunas[0].write(dia)
+        horarios_selecionados = []
 
-        disponibilidade[dia] = [horarios[indice] for indice, coluna in enumerate([col2, col3]) if coluna.checkbox("Disponível", key=f"{dia}_{indice}", label_visibility="collapsed")]
+        for indice, horario in enumerate(horarios):
+            disponivel = colunas[indice + 1].checkbox("Disponível", value=horario in disponibilidade.get(dia, []), key=f"{dia}_{indice}", label_visibility="collapsed")
+            if disponivel:
+                horarios_selecionados.append(horario)
+
+        disponibilidade[dia] = horarios_selecionados
 
     st.divider()
-
     st.subheader("Carga horária desejada")
     col1, col2 = st.columns(2)
-    carga_minima = col1.number_input("Carga horária mínima (horas)", 30, 300, 60, 30)
-    carga_maxima = col2.number_input("Carga horária máxima (horas)", 60, 420, 300, 30)
+    carga_minima = col1.number_input("Carga horária mínima (horas)", min_value=30, max_value=300, step=30, key="carga_minima")
+    carga_maxima = col2.number_input("Carga horária máxima (horas)", min_value=60, max_value=420, step=30, key="carga_maxima")
 
     st.divider()
 
     if st.button("Salvar informações", type="primary"):
         if carga_minima > carga_maxima:
             st.error("A carga horária mínima não pode ser maior que a máxima.")
-
         else:
-            dados_aluno = {"historico_academico": st.session_state.historico, "disponibilidade": disponibilidade, "carga_horaria_minima": carga_minima, "carga_horaria_maxima": carga_maxima}
+            dados_aluno = {"historico_academico": st.session_state.historico, "disponibilidade": st.session_state.disponibilidade, "carga_horaria_minima": carga_minima, "carga_horaria_maxima": carga_maxima}
 
             with open(ARQUIVO_DADOS, "w", encoding="utf-8") as arquivo:
                 json.dump(dados_aluno, arquivo, ensure_ascii=False, indent=4)
@@ -178,9 +201,7 @@ elif pagina == "Disponibilidade":
 
             st.success("Informações salvas com sucesso!")
 
-            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno, ensure_ascii=False, indent=4), file_name="dados_aluno.json", mime="application/json")
-            
-            
+            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno,ensure_ascii=False,indent=4), file_name="dados_aluno.json", mime="application/json")         
 
 # 6 - PÁGINA DE SAÍDA DO HORÁRIO DO ALUNO 
 elif pagina == "Resultado":
@@ -188,32 +209,4 @@ elif pagina == "Resultado":
     st.title("Resultado")
     st.write("Página destinada à exibição da sugestão de matrícula.")
     analise = analisar_historico(st.session_state.historico, disciplinas)
-
-    if not os.path.exists(ARQUIVO_DADOS):
-        st.warning("Salve suas informações na página Disponibilidade primeiro.")
-    else:
-        with open(ARQUIVO_DADOS, encoding="utf-8") as arquivo:
-            disponibilidade = json.load(arquivo)["disponibilidade"]
-
-        conexao_banco = obter_conexao()
-        linhas = conexao_banco.execute("""
-            SELECT t.disciplina_codigo, t.id AS turma_id, h.dia_semana, h.inicio, h.fim
-            FROM turmas t JOIN horarios h ON h.turma_id = t.id
-        """).fetchall()
-        conexao_banco.close()
-
-        turmas = {}
-        for linha in linhas:
-            turmas.setdefault(linha["disciplina_codigo"], {}).setdefault(linha["turma_id"], []).append(
-                (linha["dia_semana"], linha["inicio"], linha["fim"])
-            )
-        turmas_por_disciplina = {codigo: list(t.values()) for codigo, t in turmas.items()}
-
-        pendentes = analise["obrigatorias_pendentes"] + analise["optativas_pendentes"]
-        disponiveis, indisponiveis = separar_por_disponibilidade(
-            pendentes, turmas_por_disciplina, disponibilidade
-        )
-
-        st.subheader("Disciplinas fora do horário selecionado")
-        for d in indisponiveis:
-            st.write(f"{d['codigo']} - {d['nome']}")
+    

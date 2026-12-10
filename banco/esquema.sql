@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS estudantes (
 CREATE TABLE IF NOT EXISTS historico (
     estudante_id  INTEGER NOT NULL REFERENCES estudantes(id) ON DELETE CASCADE,
     codigo        TEXT NOT NULL REFERENCES disciplinas(codigo),
-    situacao      TEXT NOT NULL CHECK (situacao IN ('aprovado', 'reprovado')),
+    situacao      TEXT NOT NULL CHECK (situacao IN ('concluida', 'pendente')),
     semestre      TEXT,
     PRIMARY KEY (estudante_id, codigo)
 );

@@ -34,28 +34,7 @@ def analisar_historico(historico, disciplinas):
         "optativas_pendentes": optativas_pendentes,
     }
 
-# 4 - CRIAR ARQUIVO COM HISTÓRICO ANALISADO 
-def gerar_historico_analisado():
-
-    with open("dados_aluno.json", "r", encoding="utf-8") as arquivo:
-        dados_aluno = json.load(arquivo)
-
-    historico = dados_aluno["historico_academico"]
-    disciplinas = carregar_disciplinas()
-    resultado = analisar_historico(historico, disciplinas)
-
-    dados_analisados = {
-        "concluidas": resultado["concluidas"],
-        "obrigatorias_pendentes": resultado["obrigatorias_pendentes"],
-        "optativas_pendentes": resultado["optativas_pendentes"],
-    }
-
-    with open("historico_analisado.json", "w", encoding="utf-8") as arquivo:
-        json.dump(dados_analisados, arquivo,ensure_ascii=False, indent=4)
-        
-    return dados_analisados
-
-
+# 4 - CRIAR LISTA DE DISPONIBILIDADE 
 DIAS = {
     "Segunda-feira": 1,
     "Terça-feira": 2,
@@ -64,8 +43,7 @@ DIAS = {
     "Sexta-feira": 5,
 }
 
-
-def _janelas_livres(disponibilidade):
+def janelas_livres(disponibilidade):
     livres = set()
     for dia, janelas in disponibilidade.items():
         for janela in janelas:
@@ -73,21 +51,46 @@ def _janelas_livres(disponibilidade):
             livres.add((DIAS[dia], inicio, fim))
     return livres
 
-
 def separar_por_disponibilidade(pendentes, turmas_por_disciplina, disponibilidade):
-    livres = _janelas_livres(disponibilidade)
+    livres = janelas_livres(disponibilidade)
     disponiveis = []
     indisponiveis = []
 
-    for d in pendentes:
-        turmas = turmas_por_disciplina.get(d["codigo"], [])
-        cabe = any(
-            horarios and all(h in livres for h in horarios)
-            for horarios in turmas
-        )
+    for disciplina in pendentes:
+        turmas = turmas_por_disciplina.get(disciplina["codigo"], [])
+        cabe = any(horarios and all(horario in livres for horario in horarios) for horarios in turmas)
         if cabe:
-            disponiveis.append(d)
+            disponiveis.append(disciplina)
         else:
-            indisponiveis.append(d)
+            indisponiveis.append(disciplina)
 
     return disponiveis, indisponiveis
+
+# 5 - CRIAR ARQUIVO COM HISTÓRICO ANALISADO 
+def gerar_historico_analisado():
+
+    with open("dados_aluno.json", "r", encoding="utf-8") as arquivo:
+        dados_aluno = json.load(arquivo)
+
+    historico = dados_aluno["historico_academico"]
+    disponibilidade = dados_aluno["disponibilidade"]
+
+    disciplinas = carregar_disciplinas()
+    resultado = analisar_historico(historico, disciplinas)
+
+    pendentes = (resultado["obrigatorias_pendentes"] + resultado["optativas_pendentes"])
+    
+    disponiveis, indisponiveis = separar_por_disponibilidade(pendentes,turmas_por_disciplina,disponibilidade)
+
+    dados_analisados = {
+        "concluidas": resultado["concluidas"],
+        "obrigatorias_pendentes": resultado["obrigatorias_pendentes"],
+        "optativas_pendentes": resultado["optativas_pendentes"],
+        "disciplinas_disponiveis": disponiveis,
+        "disciplinas_indisponiveis": indisponiveis
+    }
+
+    with open("historico_analisado.json", "w", encoding="utf-8") as arquivo:
+        json.dump(dados_analisados, arquivo,ensure_ascii=False, indent=4)
+        
+    return dados_analisados
