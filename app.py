@@ -4,6 +4,8 @@ from banco.conexao import obter_conexao
 import json
 from agente.historico import analisar_historico
 from agente.historico import gerar_historico_analisado
+import os
+from agente.historico import analisar_historico, separar_por_disponibilidade
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -187,4 +189,31 @@ elif pagina == "Resultado":
     st.write("Página destinada à exibição da sugestão de matrícula.")
     analise = analisar_historico(st.session_state.historico, disciplinas)
 
-    
+    if not os.path.exists(ARQUIVO_DADOS):
+        st.warning("Salve suas informações na página Disponibilidade primeiro.")
+    else:
+        with open(ARQUIVO_DADOS, encoding="utf-8") as arquivo:
+            disponibilidade = json.load(arquivo)["disponibilidade"]
+
+        conexao_banco = obter_conexao()
+        linhas = conexao_banco.execute("""
+            SELECT t.disciplina_codigo, t.id AS turma_id, h.dia_semana, h.inicio, h.fim
+            FROM turmas t JOIN horarios h ON h.turma_id = t.id
+        """).fetchall()
+        conexao_banco.close()
+
+        turmas = {}
+        for linha in linhas:
+            turmas.setdefault(linha["disciplina_codigo"], {}).setdefault(linha["turma_id"], []).append(
+                (linha["dia_semana"], linha["inicio"], linha["fim"])
+            )
+        turmas_por_disciplina = {codigo: list(t.values()) for codigo, t in turmas.items()}
+
+        pendentes = analise["obrigatorias_pendentes"] + analise["optativas_pendentes"]
+        disponiveis, indisponiveis = separar_por_disponibilidade(
+            pendentes, turmas_por_disciplina, disponibilidade
+        )
+
+        st.subheader("Disciplinas fora do horário selecionado")
+        for d in indisponiveis:
+            st.write(f"{d['codigo']} - {d['nome']}")
