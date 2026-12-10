@@ -54,3 +54,40 @@ def gerar_historico_analisado():
         json.dump(dados_analisados, arquivo,ensure_ascii=False, indent=4)
         
     return dados_analisados
+
+
+DIAS = {
+    "Segunda-feira": 1,
+    "Terça-feira": 2,
+    "Quarta-feira": 3,
+    "Quinta-feira": 4,
+    "Sexta-feira": 5,
+}
+
+
+def _janelas_livres(disponibilidade):
+    livres = set()
+    for dia, janelas in disponibilidade.items():
+        for janela in janelas:
+            inicio, fim = janela.split(" às ")
+            livres.add((DIAS[dia], inicio, fim))
+    return livres
+
+
+def separar_por_disponibilidade(pendentes, turmas_por_disciplina, disponibilidade):
+    livres = _janelas_livres(disponibilidade)
+    disponiveis = []
+    indisponiveis = []
+
+    for d in pendentes:
+        turmas = turmas_por_disciplina.get(d["codigo"], [])
+        cabe = any(
+            horarios and all(h in livres for h in horarios)
+            for horarios in turmas
+        )
+        if cabe:
+            disponiveis.append(d)
+        else:
+            indisponiveis.append(d)
+
+    return disponiveis, indisponiveis
