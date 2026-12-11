@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS turmas (
     semestre           TEXT NOT NULL,
     periodo_oferta     INTEGER NOT NULL,
     professor_id       INTEGER REFERENCES professores(id),
-    UNIQUE (disciplina_codigo, semestre, periodo_oferta)
+    turno              TEXT NOT NULL CHECK (turno IN ('manha', 'tarde', 'noite')),
+    UNIQUE (disciplina_codigo, semestre, periodo_oferta, turno)
 );
 
 CREATE TABLE IF NOT EXISTS horarios (

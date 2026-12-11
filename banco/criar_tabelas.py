@@ -99,6 +99,7 @@ def carregar_horarios(conn, caminho, codigos):
         if not periodo_texto or not periodo_texto.endswith('CC'):
             continue
         periodo = int(periodo_texto.split('º')[0])
+        turno = turno_do_horario(inicio)
 
         for coluna in range(4, 9):
             texto = sheet.cell(linha, coluna).value
@@ -116,17 +117,18 @@ def carregar_horarios(conn, caminho, codigos):
                 print(f"[AVISO] Disciplina da planilha não encontrada no JSON: {nome}")
                 continue
 
-            if (codigo, periodo) not in turmas:
+            chave_turma = (codigo, periodo, turno)
+            if chave_turma not in turmas:
                 conn.execute("INSERT OR IGNORE INTO professores (nome) VALUES (?)", (professor,))
                 professor_id = conn.execute("SELECT id FROM professores WHERE nome = ?", (professor,)).fetchone()[0]
                 cursor = conn.execute(
-                    "INSERT INTO turmas (disciplina_codigo, semestre, periodo_oferta, professor_id) VALUES (?, ?, ?, ?)",
-                    (codigo, semestre, periodo, professor_id))
-                turmas[(codigo, periodo)] = cursor.lastrowid
+                    "INSERT INTO turmas (disciplina_codigo, semestre, periodo_oferta, professor_id, turno) VALUES (?, ?, ?, ?, ?)",
+                    (codigo, semestre, periodo, professor_id, turno))
+                turmas[chave_turma] = cursor.lastrowid
 
             conn.execute(
                 "INSERT INTO horarios (turma_id, dia_semana, inicio, fim, turno, sala) VALUES (?, ?, ?, ?, ?, ?)",
-                (turmas[(codigo, periodo)], coluna - 3, inicio, fim, turno_do_horario(inicio), sala))
+                (turmas[chave_turma], coluna - 3, inicio, fim, turno, sala))
 
     print(f"Planilha processada (semestre {semestre}): {len(turmas)} turmas carregadas.")
 

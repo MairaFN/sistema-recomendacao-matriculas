@@ -7,6 +7,7 @@ def consultar_ofertas_com_horarios():
         linhas = conexao_banco.execute("""
             SELECT d.codigo AS disciplina_codigo,
                    t.id AS turma_id,
+                   t.turno AS turno_turma,
                    h.dia_semana,
                    h.inicio,
                    h.fim
