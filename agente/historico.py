@@ -51,13 +51,41 @@ def janelas_livres(disponibilidade):
             livres.add((DIAS[dia], inicio, fim))
     return livres
 
-def separar_por_disponibilidade(pendentes, turmas_por_disciplina, disponibilidade):
+def separar_por_disponibilidade(pendentes, disponibilidade):
     livres = janelas_livres(disponibilidade)
+    conexao_banco = obter_conexao()
+    try:
+        linhas = conexao_banco.execute("""
+            SELECT d.codigo AS disciplina_codigo,
+                   t.id AS turma_id,
+                   h.dia_semana,
+                   h.inicio,
+                   h.fim
+            FROM disciplinas AS d
+            JOIN turmas AS t ON t.disciplina_codigo = d.codigo
+            JOIN horarios AS h ON h.turma_id = t.id
+            WHERE t.semestre = (SELECT MAX(semestre) FROM turmas)
+            ORDER BY d.codigo, t.id, h.dia_semana, h.inicio
+        """).fetchall()
+    finally:
+        conexao_banco.close()
+
+    horarios_por_turma = {}
+    for linha in linhas:
+        chave = (linha["disciplina_codigo"], linha["turma_id"])
+        horarios_por_turma.setdefault(chave, []).append(
+            (linha["dia_semana"], linha["inicio"], linha["fim"])
+        )
+
+    ofertas_por_disciplina = {}
+    for (codigo, _), horarios in horarios_por_turma.items():
+        ofertas_por_disciplina.setdefault(codigo, []).append(horarios)
+
     disponiveis = []
     indisponiveis = []
 
     for disciplina in pendentes:
-        turmas = turmas_por_disciplina.get(disciplina["codigo"], [])
+        turmas = ofertas_por_disciplina.get(disciplina["codigo"], [])
         cabe = any(horarios and all(horario in livres for horario in horarios) for horarios in turmas)
         if cabe:
             disponiveis.append(disciplina)
@@ -80,7 +108,9 @@ def gerar_historico_analisado():
 
     pendentes = (resultado["obrigatorias_pendentes"] + resultado["optativas_pendentes"])
     
-    disponiveis, indisponiveis = separar_por_disponibilidade(pendentes,turmas_por_disciplina,disponibilidade)
+    disponiveis, indisponiveis = separar_por_disponibilidade(
+        pendentes, disponibilidade
+    )
 
     dados_analisados = {
         "concluidas": resultado["concluidas"],

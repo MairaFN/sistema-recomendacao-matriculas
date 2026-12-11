@@ -222,3 +222,5 @@ __marimo__/
 # Arquivos de Banco de Dados Locais do Projeto
 banco/*.db
 banco/disciplinas.db
+historico_analisado.json
+dados_aluno.json

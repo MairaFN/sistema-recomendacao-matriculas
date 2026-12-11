@@ -2,8 +2,11 @@
 import streamlit as st
 from banco.conexao import obter_conexao
 import json
-from agente.historico import analisar_historico
-from agente.historico import gerar_historico_analisado
+from agente.historico import (
+    analisar_historico,
+    gerar_historico_analisado,
+    separar_por_disponibilidade,
+)
 
 st.set_page_config(
     page_title="Sistema de Matrícula",
@@ -207,6 +210,16 @@ elif pagina == "Disponibilidade":
 elif pagina == "Resultado":
 
     st.title("Resultado")
-    st.write("Página destinada à exibição da sugestão de matrícula.")
     analise = analisar_historico(st.session_state.historico, disciplinas)
+    pendentes = analise["obrigatorias_pendentes"] + analise["optativas_pendentes"]
+    disponiveis, _ = separar_por_disponibilidade(
+        pendentes, st.session_state.disponibilidade
+    )
+
+    st.subheader("Disciplinas disponíveis para matrícula")
+    if disponiveis:
+        for disciplina in disponiveis:
+            st.write(f"**{disciplina['nome']}** — {disciplina['carga_horaria']}h")
+    else:
+        st.info("Nenhuma disciplina pendente tem turma compatível com os horários informados.")
     
