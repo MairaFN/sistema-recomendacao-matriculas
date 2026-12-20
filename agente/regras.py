@@ -1,94 +1,118 @@
-from agente.historico import analisar_historico, normalizar_situacao
-from banco.conexao import obter_conexao
+from banco.consultas import consultar_disciplinas, consultar_prerequisitos
 
-# Busca os pré-requisitos e retorna os que ainda não foram concluídos
-def verificar_prerequisitos(codigo_disciplina: str, concluidas: set[str], conn) -> list[str]:
-    linhas = conn.execute(
-        """
-        SELECT requisito_codigo
-        FROM pre_requisitos
-        WHERE disciplina_codigo = ?
-        ORDER BY requisito_codigo
-        """,
-        (codigo_disciplina,),
-    ).fetchall()
-    return [
-        linha["requisito_codigo"]
-        for linha in linhas
-        if linha["requisito_codigo"] not in concluidas
-    ]
 
-# Filtra disciplinas pendentes, valida pré-requisitos
-# Separa elegíveis de bloqueadas, marcando quais estão atrasadas
-def avaliar_disciplinas(
-    periodo_atual: int,
-    situacoes_por_codigo: dict[str, str] | None = None,
-    estudante_id: int | None = None,
+def _situacao_concluida(historico: dict[str, str], codigo: str) -> bool:
+    return historico.get(codigo) == "Concluída"
+
+
+def verificar_prerequisitos(
+    codigo: str,
+    concluidas: set[str],
+    mapa_reqs: dict[str, list[str]] | None = None,
+) -> list[str]:
+    mapa = mapa_reqs if mapa_reqs is not None else consultar_prerequisitos()
+    return [req for req in mapa.get(codigo, []) if req not in concluidas]
+
+
+def filtrar_por_prerequisitos(
+    disciplinas_disponiveis: list[dict],
+    concluidas: set[str],
     conn=None,
+    mapa_reqs: dict[str, list[str]] | None = None,
+) -> tuple[list[dict], list[dict]]:
+    
+    mapa = mapa_reqs if mapa_reqs is not None else consultar_prerequisitos()
+
+    aptas, bloqueadas = [], []
+    vistas = set()
+
+    for d in disciplinas_disponiveis:
+        codigo = d["codigo"]
+        if codigo in vistas:
+            continue
+        vistas.add(codigo)
+
+        faltantes = verificar_prerequisitos(codigo, concluidas, mapa)
+        item = {**d, "prerequisitos_faltantes": faltantes}
+        (bloqueadas if faltantes else aptas).append(item)
+
+    return aptas, bloqueadas
+
+
+def avaliar_disciplinas(
+    historico: dict[str, str],
+    periodo_atual: int,
+    disciplinas: list[dict] | None = None,
+    candidatas: list[dict] | None = None,
+    mapa_reqs: dict[str, list[str]] | None = None,
+) -> dict:
+
+    catalogo = disciplinas if disciplinas is not None else consultar_disciplinas()
+
+    concluidas = {
+        d["codigo"]
+        for d in catalogo
+        if _situacao_concluida(historico, d["codigo"])
+    }
+
+    if candidatas is not None:
+        base = candidatas
+    else:
+        base = [
+            d
+            for d in catalogo
+            if not _situacao_concluida(historico, d["codigo"])
+        ]
+
+    mapa = mapa_reqs if mapa_reqs is not None else consultar_prerequisitos()
+
+    elegiveis, bloqueadas = [], []
+    vistas = set()
+
+    for d in base:
+        codigo = d["codigo"]
+        if codigo in vistas or _situacao_concluida(historico, codigo):
+            continue
+        vistas.add(codigo)
+
+        faltantes = verificar_prerequisitos(codigo, concluidas, mapa)
+        periodo = int(d["periodo"])
+        atrasada = d["tipo"] == "obrigatoria" and 0 < periodo < periodo_atual
+
+        item = {
+            **d,
+            "periodo": periodo,
+            "atrasada": atrasada,
+            "prerequisitos_faltantes": faltantes,
+        }
+        (bloqueadas if faltantes else elegiveis).append(item)
+
+    ordem = lambda x: (not x["atrasada"], x["periodo"], x["codigo"])
+    elegiveis.sort(key=ordem)
+    bloqueadas.sort(key=ordem)
+
+    return {
+        "periodo_atual": periodo_atual,
+        "concluidas": sorted(concluidas),
+        "elegiveis": elegiveis,
+        "bloqueadas": bloqueadas,
+        "atrasadas_elegiveis": [x for x in elegiveis if x["atrasada"]],
+    }
+
+
+def aplicar_prerequisitos_em_disponiveis(
+    historico_analisado: dict,
+    historico_academico: dict[str, str],
+    periodo_atual: int,
+    disciplinas: list[dict] | None = None,
+    mapa_reqs: dict[str, list[str]] | None = None,
 ) -> dict:
     
-    fechar_aqui = conn is None
-    if conn is None:
-        conn = obter_conexao()
-
-    try:
-        historico = analisar_historico(
-            periodo_atual=periodo_atual,
-            situacoes_por_codigo=situacoes_por_codigo,
-            estudante_id=estudante_id,
-            conn=conn,
-        )
-        concluidas = set(historico["codigos_concluidos"])
-        situacoes = historico["situacoes"]
-
-        disciplinas = conn.execute(
-            """
-            SELECT codigo, nome, periodo, carga_horaria, peso
-            FROM disciplinas
-            ORDER BY periodo, codigo
-            """
-        ).fetchall()
-
-        elegiveis = []
-        bloqueadas = []
-
-        for d in disciplinas:
-            codigo = d["codigo"]
-            situacao = normalizar_situacao(situacoes.get(codigo, "pendente"))
-
-            if situacao == "concluida":
-                continue
-
-            periodo = int(d["periodo"] or 0)
-            atrasada = 0 < periodo < periodo_atual
-            faltantes = verificar_prerequisitos(codigo, concluidas, conn)
-
-            registro = {
-                "codigo": codigo,
-                "nome": d["nome"],
-                "periodo": periodo,
-                "carga_horaria": int(d["carga_horaria"] or 0),
-                "peso": int(d["peso"] or 1),
-                "atrasada": atrasada,
-                "prerequisitos_faltantes": faltantes,
-            }
-
-            if faltantes:
-                bloqueadas.append(registro)
-            else:
-                elegiveis.append(registro)
-
-        ordenacao = lambda item: (not item["atrasada"], item["periodo"], item["codigo"])
-        elegiveis.sort(key=ordenacao)
-        bloqueadas.sort(key=ordenacao)
-
-        return {
-            "periodo_atual": periodo_atual,
-            "concluidas": sorted(concluidas),
-            "elegiveis": elegiveis,
-            "bloqueadas": bloqueadas,
-            "atrasadas_elegiveis": [item for item in elegiveis if item["atrasada"]],
-        }
-    finally:
-        if fechar_aqui:
-            conn.close()
+    disponiveis = historico_analisado["disciplinas_disponiveis"]
+    avaliacao = avaliar_disciplinas(
+        historico_academico, periodo_atual, disciplinas, disponiveis, mapa_reqs
+    )
+    return {
+        **historico_analisado,
+        "disciplinas_disponiveis": avaliacao["elegiveis"],
+    }

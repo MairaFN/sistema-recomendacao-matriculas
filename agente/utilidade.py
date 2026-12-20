@@ -1,5 +1,5 @@
 import json
-from agente.combinacoes import gerar_combinacoes
+from agente.busca import gerar_combinacoes
 
 ARQUIVO_DADOS = "dados_aluno.json"
 ARQUIVO_ANALISADO = "historico_analisado.json"
