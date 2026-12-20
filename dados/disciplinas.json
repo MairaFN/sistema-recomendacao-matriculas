@@ -448,7 +448,7 @@
       "nome": "TCC II",
       "carga_horaria": 60,
       "peso": 5,
-      "pre_requisitos": []
+      "pre_requisitos": ["GRAD.05084"]
     },
     {
       "codigo": "GRAD.00033",

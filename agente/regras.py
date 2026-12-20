@@ -20,7 +20,6 @@ def filtrar_por_prerequisitos(
     conn=None,
     mapa_reqs: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    
     mapa = mapa_reqs if mapa_reqs is not None else consultar_prerequisitos()
 
     aptas, bloqueadas = [], []
@@ -41,12 +40,10 @@ def filtrar_por_prerequisitos(
 
 def avaliar_disciplinas(
     historico: dict[str, str],
-    periodo_atual: int,
     disciplinas: list[dict] | None = None,
     candidatas: list[dict] | None = None,
     mapa_reqs: dict[str, list[str]] | None = None,
 ) -> dict:
-
     catalogo = disciplinas if disciplinas is not None else consultar_disciplinas()
 
     concluidas = {
@@ -77,40 +74,38 @@ def avaliar_disciplinas(
 
         faltantes = verificar_prerequisitos(codigo, concluidas, mapa)
         periodo = int(d["periodo"])
-        atrasada = d["tipo"] == "obrigatoria" and 0 < periodo < periodo_atual
 
         item = {
             **d,
             "periodo": periodo,
-            "atrasada": atrasada,
             "prerequisitos_faltantes": faltantes,
         }
         (bloqueadas if faltantes else elegiveis).append(item)
 
-    ordem = lambda x: (not x["atrasada"], x["periodo"], x["codigo"])
+    ordem = lambda x: (
+        x["tipo"] != "obrigatoria",
+        x["periodo"],
+        x["codigo"],
+    )
     elegiveis.sort(key=ordem)
     bloqueadas.sort(key=ordem)
 
     return {
-        "periodo_atual": periodo_atual,
         "concluidas": sorted(concluidas),
         "elegiveis": elegiveis,
         "bloqueadas": bloqueadas,
-        "atrasadas_elegiveis": [x for x in elegiveis if x["atrasada"]],
     }
 
 
 def aplicar_prerequisitos_em_disponiveis(
     historico_analisado: dict,
     historico_academico: dict[str, str],
-    periodo_atual: int,
     disciplinas: list[dict] | None = None,
     mapa_reqs: dict[str, list[str]] | None = None,
 ) -> dict:
-    
     disponiveis = historico_analisado["disciplinas_disponiveis"]
     avaliacao = avaliar_disciplinas(
-        historico_academico, periodo_atual, disciplinas, disponiveis, mapa_reqs
+        historico_academico, disciplinas, disponiveis, mapa_reqs
     )
     return {
         **historico_analisado,

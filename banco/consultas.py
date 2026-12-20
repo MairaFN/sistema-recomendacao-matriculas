@@ -1,10 +1,10 @@
 from banco.conexao import obter_conexao
 
 
-def consultar_ofertas_com_horarios():
+def consultar_ofertas_com_horarios(turno: str | None = None) -> dict[str, list[list[tuple]]]:
     conexao_banco = obter_conexao()
     try:
-        linhas = conexao_banco.execute("""
+        sql = """
             SELECT d.codigo AS disciplina_codigo,
                    t.id AS turma_id,
                    t.turno AS turno_turma,
@@ -15,19 +15,30 @@ def consultar_ofertas_com_horarios():
             JOIN turmas AS t ON t.disciplina_codigo = d.codigo
             JOIN horarios AS h ON h.turma_id = t.id
             WHERE t.semestre = (SELECT MAX(semestre) FROM turmas)
-            ORDER BY d.codigo, t.id, h.dia_semana, h.inicio
-        """).fetchall()
+        """
+        parametros: list[object] = []
+        if turno in ("manha", "noite"):
+            sql += " AND t.turno = ?"
+            parametros.append(turno)
+
+        sql += " ORDER BY d.codigo, t.id, h.dia_semana, h.inicio"
+        linhas = conexao_banco.execute(sql, parametros).fetchall()
     finally:
         conexao_banco.close()
 
-    horarios_por_turma = {}
+    horarios_por_turma: dict[tuple[str, int], list[tuple]] = {}
     for linha in linhas:
         chave = (linha["disciplina_codigo"], linha["turma_id"])
-        horarios_por_turma.setdefault(chave, []).append(
-            (linha["dia_semana"], linha["inicio"], linha["fim"])
+        slot = (
+            linha["dia_semana"],
+            str(linha["inicio"]).strip().zfill(5),
+            str(linha["fim"]).strip().zfill(5),
         )
+        lista_slots = horarios_por_turma.setdefault(chave, [])
+        if slot not in lista_slots:
+            lista_slots.append(slot)
 
-    ofertas_por_disciplina = {}
+    ofertas_por_disciplina: dict[str, list[list[tuple]]] = {}
     for (codigo, _), horarios in horarios_por_turma.items():
         ofertas_por_disciplina.setdefault(codigo, []).append(horarios)
 
@@ -58,7 +69,9 @@ def consultar_prerequisitos() -> dict[str, list[str]]:
 def consultar_disciplinas() -> list[dict]:
     conexao_banco = obter_conexao()
     try:
-        linhas = conexao_banco.execute("SELECT * FROM disciplinas").fetchall()
+        linhas = conexao_banco.execute(
+            "SELECT * FROM disciplinas ORDER BY periodo, codigo"
+        ).fetchall()
     finally:
         conexao_banco.close()
 

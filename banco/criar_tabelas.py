@@ -83,7 +83,7 @@ def carregar_horarios(conn, caminho, codigos):
         janela = str(sheet.cell(linha, 2).value or '').replace('h', ':')
         if ' às ' in janela:
             faixa = janela.split(' - ')[-1]
-            inicio, fim = [parte.strip() for parte in faixa.split(' às ')]
+            inicio, fim = [parte.strip().zfill(5) for parte in faixa.split(' às ')]
 
         periodo_texto = sheet.cell(linha, 3).value
         if not periodo_texto or not str(periodo_texto).endswith('CC'):

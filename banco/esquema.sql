@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS disciplinas (
     periodo        INTEGER NOT NULL,
     carga_horaria  INTEGER NOT NULL,
     peso           INTEGER NOT NULL,
-    ajuste_peso    REAL NOT NULL DEFAULT 0,
     CHECK ((tipo = 'obrigatoria' AND periodo BETWEEN 1 AND 10) OR (tipo = 'optativa' AND periodo = 0))
 );
 
