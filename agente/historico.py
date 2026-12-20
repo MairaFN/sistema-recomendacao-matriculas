@@ -2,6 +2,7 @@ import streamlit as st
 import json
 from banco.consultas import consultar_ofertas_com_horarios
 from banco.conexao import obter_conexao
+from agente.regras import filtrar_por_prerequisitos
 
 # 1 - COLETAR AS INFORMAÇÕES DAS DISCIPLINAS DO BANCO 
 @st.cache_data
@@ -58,16 +59,22 @@ def separar_por_disponibilidade(pendentes, disponibilidade):
 
     disponiveis = []
     indisponiveis = []
+    nao_ofertadas = []
 
     for disciplina in pendentes:
+
         turmas = ofertas_por_disciplina.get(disciplina["codigo"], [])
+        if not turmas:
+            nao_ofertadas.append(disciplina)
+            continue
+    
         cabe = any(horarios and all(horario in livres for horario in horarios) for horarios in turmas)
         if cabe:
             disponiveis.append(disciplina)
         else:
             indisponiveis.append(disciplina)
 
-    return disponiveis, indisponiveis
+    return disponiveis, indisponiveis, nao_ofertadas
 
 # 5 - CRIAR ARQUIVO COM HISTÓRICO ANALISADO 
 def gerar_historico_analisado():
@@ -76,23 +83,34 @@ def gerar_historico_analisado():
         dados_aluno = json.load(arquivo)
 
     historico = dados_aluno["historico_academico"]
+
     disponibilidade = dados_aluno["disponibilidade"]
 
     disciplinas = carregar_disciplinas()
+
     resultado = analisar_historico(historico, disciplinas)
 
     pendentes = (resultado["obrigatorias_pendentes"] + resultado["optativas_pendentes"])
     
-    disponiveis, indisponiveis = separar_por_disponibilidade(
-        pendentes, disponibilidade
-    )
+    disponiveis, indisponiveis, nao_ofertadas = separar_por_disponibilidade(pendentes, disponibilidade)
+
+    concluidas_codigos = {disciplina["codigo"] for disciplina in resultado["concluidas"]}
+
+    conexao = obter_conexao()
+
+    try:
+        disponiveis, bloqueadas_prerequisitos = (filtrar_por_prerequisitos(disciplinas_disponiveis=disponiveis, concluidas=concluidas_codigos, conn=conexao))
+    finally:
+        conexao.close()
 
     dados_analisados = {
         "concluidas": resultado["concluidas"],
         "obrigatorias_pendentes": resultado["obrigatorias_pendentes"],
         "optativas_pendentes": resultado["optativas_pendentes"],
         "disciplinas_disponiveis": disponiveis,
-        "disciplinas_indisponiveis": indisponiveis
+        "disciplinas_fora_horario": indisponiveis,
+        "disciplinas_nao_ofertadas": nao_ofertadas,
+        "disciplinas_bloqueadas_prerequisitos": bloqueadas_prerequisitos
     }
 
     with open("historico_analisado.json", "w", encoding="utf-8") as arquivo:

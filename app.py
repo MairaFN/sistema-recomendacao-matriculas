@@ -33,15 +33,6 @@ disciplinas = carregar_disciplinas()
 if "historico" not in st.session_state:
     st.session_state.historico = {}
 
-if "disponibilidade" not in st.session_state:
-    st.session_state.disponibilidade = {}
-
-if "carga_minima" not in st.session_state:
-    st.session_state.carga_minima = 60
-
-if "carga_maxima" not in st.session_state:
-    st.session_state.carga_maxima = 300
-
 for disciplina in disciplinas:
     codigo = disciplina["codigo"]
     chave = f"status_{codigo}"
@@ -152,7 +143,6 @@ elif pagina == "Disponibilidade":
     dias_semana = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]
 
     horarios = ["08:00 às 10:00", "10:00 às 12:00", "18:00 às 20:00", "20:00 às 22:00"]
-
 
     if "disponibilidade" not in st.session_state:
         st.session_state.disponibilidade = {dia: [] for dia in dias_semana}
