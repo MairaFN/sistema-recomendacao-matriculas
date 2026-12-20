@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS turmas (
     semestre           TEXT NOT NULL,
     periodo_oferta     INTEGER NOT NULL,
     professor_id       INTEGER REFERENCES professores(id),
-    turno              TEXT NOT NULL CHECK (turno IN ('manha', 'tarde', 'noite')),
+    turno              TEXT NOT NULL CHECK (turno IN ('manha', 'noite')),
     UNIQUE (disciplina_codigo, semestre, periodo_oferta, turno)
 );
 
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS horarios (
     dia_semana  INTEGER NOT NULL CHECK (dia_semana BETWEEN 1 AND 5),
     inicio      TEXT NOT NULL,
     fim         TEXT NOT NULL,
-    turno       TEXT NOT NULL CHECK (turno IN ('manha', 'tarde', 'noite')),
+    turno       TEXT NOT NULL CHECK (turno IN ('manha', 'noite')),
     sala        TEXT,
     UNIQUE (turma_id, dia_semana, inicio)
 );
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS historico (
 
 CREATE TABLE IF NOT EXISTS preferencias (
     estudante_id      INTEGER PRIMARY KEY REFERENCES estudantes(id) ON DELETE CASCADE,
-    turno             TEXT NOT NULL CHECK (turno IN ('manha', 'tarde', 'noite', 'indiferente')),
+    turno             TEXT NOT NULL CHECK (turno IN ('manha', 'noite', 'indiferente')),
     carga_maxima      INTEGER NOT NULL,
     priorizar_atraso  INTEGER NOT NULL CHECK (priorizar_atraso IN (0, 1))
 );
