@@ -31,7 +31,7 @@ def analisar_historico(historico, disciplinas):
         else:
             obrigatorias_pendentes.append(disciplina)
     return {
-        "concluidas": concluidas,
+        "concluidas": concluidas,   
         "obrigatorias_pendentes": obrigatorias_pendentes,
         "optativas_pendentes": optativas_pendentes,
     }
@@ -115,5 +115,55 @@ def gerar_historico_analisado():
 
     with open("historico_analisado.json", "w", encoding="utf-8") as arquivo:
         json.dump(dados_analisados, arquivo,ensure_ascii=False, indent=4)
-        
+
+    gerar_justificativas_txt(dados_analisados)
+
     return dados_analisados
+
+
+def gerar_justificativas_txt(dados_analisados):
+
+    linhas = []
+
+    def adicionar_secao(titulo, disciplinas, justificativa=None):
+        linhas.append("\n" + "=" * 55)
+        linhas.append(titulo.upper())
+        linhas.append("=" * 55)
+
+        if not disciplinas:
+            linhas.append("Nenhuma disciplina nesta categoria.")
+            return
+
+        for disciplina in disciplinas:
+            linhas.append(f"\n- {disciplina['nome']} ({disciplina['codigo']})")
+
+            if justificativa:
+                linhas.append(f"  Justificativa: {justificativa(disciplina)}")
+
+    adicionar_secao(
+        "Disciplinas concluídas",
+        dados_analisados["concluidas"],
+    )
+
+    adicionar_secao(
+        "Disciplinas fora do horário de disponibilidade",
+        dados_analisados["disciplinas_fora_horario"],
+    )
+
+    adicionar_secao(
+        "Disciplinas não ofertadas",
+        dados_analisados["disciplinas_nao_ofertadas"],
+    )
+
+    adicionar_secao(
+        "Disciplinas bloqueadas por pré-requisitos",
+        dados_analisados["disciplinas_bloqueadas_prerequisitos"],
+    )
+
+    with open("justificativas.txt", "w", encoding="utf-8") as arquivo:
+        arquivo.write(
+            "RELATÓRIO DE ANÁLISE DO HISTÓRICO ACADÊMICO\n"
+        )
+        arquivo.write("\n".join(linhas))
+
+    return "justificativas.txt"

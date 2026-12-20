@@ -1,7 +1,8 @@
-
+import json
 from banco.consultas import consultar_ofertas_com_horarios
 
-MAX_DIFICULDADE_5 = 2
+MAX_DIFICULDADE_5 = 3
+ARQUIVO_GRADES = "grades.json"
 
 def horarios_conflitam(horario1, horario2):
     dia1, inicio1, fim1 = horario1
@@ -32,8 +33,7 @@ def gerar_combinacoes(disciplinas, carga_minima, carga_maxima):
             return
 
         if indice == len(disciplinas):
-
-            if carga_atual > 30 and carga_atual <= carga_maxima:
+            if carga_atual >= carga_minima and carga_atual <= carga_maxima:
                 grades.append({"disciplinas": grade_atual.copy(), "carga_horaria": carga_atual, "disciplinas_dificuldade_5": dificuldade_5 })
            
             return
@@ -41,7 +41,7 @@ def gerar_combinacoes(disciplinas, carga_minima, carga_maxima):
         disciplina = disciplinas[indice]
         codigo = disciplina["codigo"]
         carga = int(disciplina["carga_horaria"])
-        dificuldade = int(disciplina["dificuldade"])
+        dificuldade = int(disciplina["peso"])
 
         turmas = ofertas.get(codigo, [])
 
@@ -61,5 +61,8 @@ def gerar_combinacoes(disciplinas, carga_minima, carga_maxima):
         buscar(indice + 1, grade_atual, carga_atual, dificuldade_5, horarios_ocupados)
 
     buscar(indice=0, grade_atual=[], carga_atual=0, dificuldade_5=0,horarios_ocupados=[])
+
+    with open(ARQUIVO_GRADES, "w", encoding="utf-8") as arquivo:
+        json.dump(grades, arquivo, ensure_ascii=False, indent=4)
 
     return grades

@@ -224,3 +224,6 @@ banco/*.db
 banco/disciplinas.db
 historico_analisado.json
 dados_aluno.json
+grade_recomendada.json
+grades.json
+justificativas.txt

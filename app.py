@@ -131,7 +131,7 @@ if pagina == "Histórico acadêmico":
     else:
         st.warning(f"Faltam {horas_restantes} horas de disciplinas optativas.")
 
-# 5 - PÁGINA DE ENTRADA DA DISPOLIBILIDADE DE HORÁRIO DO ALUNO
+# 5 - PÁGINA DE ENTRADA DA DISPONIBILIDADE DE HORÁRIO DO ALUNO
 elif pagina == "Disponibilidade":
 
     st.title("Disponibilidade de Horários")
@@ -152,35 +152,78 @@ elif pagina == "Disponibilidade":
 
     disponibilidade = st.session_state.disponibilidade
 
+    for dia in dias_semana:
+        if dia not in disponibilidade:
+            disponibilidade[dia] = []
+
+    def atualizar_horario(dia, horario, chave, indice):
+
+        selecionado = st.session_state[chave]
+        horarios_dia = st.session_state.disponibilidade[dia]
+
+        if selecionado:
+            if horario not in horarios_dia:
+                horarios_dia.append(horario)
+        else:
+            if horario in horarios_dia:
+                horarios_dia.remove(horario)
+
+        todos_marcados = all(horario_atual in st.session_state.disponibilidade[dia_atual] for dia_atual in dias_semana for horario_atual in [horarios[indice]])
+
+        st.session_state[f"todos_{indice}"] = todos_marcados
+
+    def atualizar_todos(indice, horario):
+
+        marcado = st.session_state[f"todos_{indice}"]
+        for dia in dias_semana:
+            chave = f"{dia}_{indice}"
+            st.session_state[chave] = marcado
+
+            if marcado:
+                if horario not in st.session_state.disponibilidade[dia]:
+                    st.session_state.disponibilidade[dia].append(horario)
+            else:
+                if horario in st.session_state.disponibilidade[dia]:
+                    st.session_state.disponibilidade[dia].remove(horario)
+
+    for dia in dias_semana:
+        for indice, horario in enumerate(horarios):
+            chave = f"{dia}_{indice}"
+
+            if chave not in st.session_state:
+                st.session_state[chave] = (horario in st.session_state.disponibilidade[dia])
+
     colunas = st.columns([2, 1, 1, 1, 1])
     colunas[0].markdown("**Dia da semana**")
 
     for indice, horario in enumerate(horarios):
-        colunas[indice + 1].markdown(f"**{horario}**")
+        chave_todos = f"todos_{indice}"
+        if chave_todos not in st.session_state:
+            st.session_state[chave_todos] = all(horario in st.session_state.disponibilidade[dia] for dia in dias_semana)
+        colunas[indice + 1].checkbox(horario, key=chave_todos, on_change=atualizar_todos, args=(indice, horario))
 
     for dia in dias_semana:
         colunas = st.columns([2, 1, 1, 1, 1])
         colunas[0].write(dia)
-        horarios_selecionados = []
 
         for indice, horario in enumerate(horarios):
-            disponivel = colunas[indice + 1].checkbox("Disponível", value=horario in disponibilidade.get(dia, []), key=f"{dia}_{indice}", label_visibility="collapsed")
-            if disponivel:
-                horarios_selecionados.append(horario)
-
-        disponibilidade[dia] = horarios_selecionados
+            chave = f"{dia}_{indice}"
+            colunas[indice + 1].checkbox("Disponível", key=chave, label_visibility="collapsed", on_change=atualizar_horario, args=(dia, horario, chave, indice))
 
     st.divider()
     st.subheader("Carga horária desejada")
     col1, col2 = st.columns(2)
     carga_minima = col1.number_input("Carga horária mínima (horas)", min_value=30, max_value=300, step=30, key="carga_minima")
+
     carga_maxima = col2.number_input("Carga horária máxima (horas)", min_value=60, max_value=420, step=30, key="carga_maxima")
 
     st.divider()
 
     if st.button("Salvar informações", type="primary"):
+
         if carga_minima > carga_maxima:
             st.error("A carga horária mínima não pode ser maior que a máxima.")
+
         else:
             dados_aluno = {"historico_academico": st.session_state.historico, "disponibilidade": st.session_state.disponibilidade, "carga_horaria_minima": carga_minima, "carga_horaria_maxima": carga_maxima}
 
@@ -190,8 +233,7 @@ elif pagina == "Disponibilidade":
             gerar_historico_analisado()
 
             st.success("Informações salvas com sucesso!")
-
-            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno,ensure_ascii=False,indent=4), file_name="dados_aluno.json", mime="application/json")         
+            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno, ensure_ascii=False, indent=4), file_name="dados_aluno.json", mime="application/json")
 
 # 6 - PÁGINA DE SAÍDA DO HORÁRIO DO ALUNO 
 elif pagina == "Resultado":
@@ -211,7 +253,7 @@ elif pagina == "Resultado":
 
                 st.markdown(f"**{disciplina['nome']}**")
                 st.write(f"Carga horária: {disciplina['carga_horaria']}h")
-                st.write(f"Dificuldade: {disciplina['dificuldade']}")
+                st.write(f"Dificuldade: {disciplina['peso']}")
                 st.write(f"Turma: {item['turma'] + 1}")
 
                 st.divider()

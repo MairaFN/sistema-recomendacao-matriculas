@@ -25,19 +25,16 @@ def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo):
         else:
             pontuacao += 500
 
-        bonus_periodo = (maior_periodo - periodo) * 100
+        bonus_periodo = (maior_periodo - periodo) * 500
         pontuacao += bonus_periodo
 
-    if not carga_minima <= carga_horaria <= carga_maxima:
-        pontuacao -= 500
-    
     if carga_maxima == carga_minima:
         pontuacao_carga = 500
     else:
         pontuacao_carga = ((carga_horaria - carga_minima)/ (carga_maxima - carga_minima)) * 500
     pontuacao += pontuacao_carga
 
-    dificuldades = [int(item["disciplina"]["dificuldade"]) for item in disciplinas]
+    dificuldades = [int(item["disciplina"]["peso"]) for item in disciplinas]
 
     if dificuldades:
         dificuldade_media = (sum(dificuldades) / len(dificuldades))
@@ -45,33 +42,76 @@ def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo):
         pontuacao -= penalidade_dificuldade
     return pontuacao
 
-# 2 - ESCOLHER E SALVAR A MELHOR GRADE
+# 2 - CALCULAR O CRITÉRIO DE BLOQUEAMENTO DA GRADE
+def calcular_criterio_blocagem(grade, obrigatorias_pendentes):
+
+    total_por_periodo = {}
+    selecionadas_por_periodo = {}
+
+    for disciplina in obrigatorias_pendentes:
+        periodo = disciplina.get("periodo")
+
+        if periodo is None:
+            continue
+
+        periodo = str(periodo)
+        total_por_periodo[periodo] = total_por_periodo.get(periodo, 0) + 1
+
+    for item in grade["disciplinas"]:
+        disciplina = item["disciplina"]
+
+        if disciplina["tipo"] == "optativa":
+            continue
+
+        periodo = disciplina.get("periodo")
+
+        if periodo is None:
+            continue
+
+        periodo = str(periodo)
+        selecionadas_por_periodo[periodo] = selecionadas_por_periodo.get(periodo, 0) + 1
+
+    periodos_completos = 0
+    periodos_parciais = 0
+
+    for periodo, total in total_por_periodo.items():
+        selecionadas = selecionadas_por_periodo.get(periodo, 0)
+
+        if selecionadas == total:
+            periodos_completos += 1
+
+        elif selecionadas > 0:
+            periodos_parciais += 1
+
+    return (periodos_completos, -periodos_parciais, len(grade["disciplinas"]), grade["pontuacao"])
+
+# 3 - ESCOLHER E SALVAR A MELHOR GRADE
 def gerar_melhor_grade():
 
-    with open("dados_aluno.json", "r", encoding="utf-8") as arquivo:
+    with open(ARQUIVO_DADOS, "r", encoding="utf-8") as arquivo:
         dados_aluno = json.load(arquivo)
 
-    with open("historico_analisado.json", "r", encoding="utf-8") as arquivo:
+    with open(ARQUIVO_ANALISADO, "r", encoding="utf-8") as arquivo:
         historico = json.load(arquivo)
 
     carga_minima = dados_aluno["carga_horaria_minima"]
     carga_maxima = dados_aluno["carga_horaria_maxima"]
 
     disciplinas = historico["disciplinas_disponiveis"]
+    obrigatorias_pendentes = historico["obrigatorias_pendentes"]
+    
     maior_periodo = max([int(disciplina["periodo"]) for disciplina in disciplinas if disciplina.get("periodo") is not None], default=1)
-
+    
     grades = gerar_combinacoes(disciplinas, carga_minima, carga_maxima)
-
+    
     if not grades:
-        return None
-
+            return None
     for grade in grades:
-
         grade["pontuacao"] = calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo)
 
-    melhor_grade = max(grades, key=lambda grade: grade["pontuacao"])
+    melhor_grade = max(grades, key=lambda grade: calcular_criterio_blocagem(grade, obrigatorias_pendentes))
 
     with open("grade_recomendada.json", "w", encoding="utf-8") as arquivo:
-        json.dump(melhor_grade, arquivo, ensure_ascii=False, indent=4)
-
+           json.dump(melhor_grade, arquivo, ensure_ascii=False, indent=4)
+   
     return melhor_grade
