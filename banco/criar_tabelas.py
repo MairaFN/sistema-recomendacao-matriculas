@@ -15,25 +15,14 @@ EXCEL_PATH = os.path.join(BASE_DIR, 'dados', 'Horário.xlsx')
 
 NOMES_DIFERENTES = {
     "ALGEBRA LINEAR": "ÁLGEBRA LINEAR",
-    "LABORATÓRIO DE PROGRAMAÇÃO II": "LABORATÓRIO DE PROGRAMAÇÃO II",
-    "LABORATÓRIO DE PROGRAMAÇÃO": "LABORATÓRIO DE PROGRAMAÇÃO II",
-    "ÁLGBRA VETORIAL E GEOMETRIA ANALÍTICA": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
-    "ALGEBRA VETORIAL E GEOMETRIA ANALÍTICA": "ÁLGEBRA VETORIAL E GEOMETRIA ANALÍTICA",
-    "FÍSICA PARA COMPUTAÇÃO": "FÍSICA PARA COMPUTAÇÃO",
-    "SISTEMAS DISTRIBUÍDOS": "SISTEMAS DISTRIBUÍDOS",
     "CÁLCULO NUMÉRICO": "CÁLCULO NUMERICO",
-    "Projeto Interface Homem Computador": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
-    "PROJETO INTERFACE HOMEM - COMPUTADOR": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
-    "Leitura e Produção de Textos II": "LEITURA E PRODUÇÃO DE TEXTO II",
-    "Leitura e Produção de Textos": "LEITURA E PRODUÇÃO DE TEXTO",
+    "FÍSICA PARA COMPUTAÇÃO": "FÍSICA PARA COMPUTAÇÃO",
     "INTRODUÇÃO À COMPUTAÇÃO": "INTRODUÇÃO A COMPUTAÇÃO",
-    "Banco de Dados": "BANCO DE DADOS I",
-    "Engenharia de Software": "ENGENHARIA DE SOFTWARE I",
     "LABORATÓRIO DE ENGENHARIA DE SOFTWARE": "LABORATÓRIO DE ENGENHARIA DE SOFTWARE I",
-    "Tópicos Especiais em Engenharia de Software": "TÓPICOS ESPECIAIS EM ENGENHARIA DE SOFTWARE I",
-    "Tópicos Especiais em Banco de Dados": "TÓPICOS ESPECIAIS EM BANCO DE DADOS I",
     "LEITURA E PRODUÇÃO DE TEXTOS I": "LEITURA E PRODUÇÃO DE TEXTO",
     "MÉTODOS AVANÇADOS EM PROGRAMAÇÃO": "MÉTODOS AVANÇADOS DE PROGRAMAÇÃO",
+    "PROJETO INTERFACE HOMEM - COMPUTADOR": "PROJETO DE INTERFACE HOMEM-COMPUTADOR",
+    "SISTEMAS DISTRIBUÍDOS": "SISTEMAS DISTRIBUÍDOS",
 }
 
 
@@ -65,8 +54,8 @@ def carregar_disciplinas(conn):
 def ler_celula(texto):
     if '|' not in texto or '[' not in texto:
         return None
-    nome, resto = texto.split('|')
-    professor, sala = resto.split('[')
+    nome, resto = texto.split('|', 1)
+    professor, sala = resto.split('[', 1)
     return nome.strip(), professor.strip(), sala.replace(']', '').strip()
 
 
@@ -84,40 +73,40 @@ def carregar_horarios(conn, caminho, codigos):
         return
 
     sheet = openpyxl.load_workbook(caminho, data_only=True).active
-    semestre = sheet['A1'].value.split()[-1]
+    semestre = str(sheet['A1'].value).split()[-1]
     conn.execute("DELETE FROM horarios WHERE turma_id IN (SELECT id FROM turmas WHERE semestre = ?)", (semestre,))
     conn.execute("DELETE FROM turmas WHERE semestre = ?", (semestre,))
 
     turmas = {}
     inicio = fim = None
     for linha in range(3, sheet.max_row + 1):
-        janela = str(sheet.cell(linha, 2).value)
-        if ':' in janela:
-            inicio, fim = janela.split(' às ')
+        janela = str(sheet.cell(linha, 2).value or '').replace('h', ':')
+        if ' às ' in janela:
+            faixa = janela.split(' - ')[-1]
+            inicio, fim = [parte.strip() for parte in faixa.split(' às ')]
 
         periodo_texto = sheet.cell(linha, 3).value
-        if not periodo_texto or not periodo_texto.endswith('CC'):
+        if not periodo_texto or not str(periodo_texto).endswith('CC'):
             continue
-        periodo = int(periodo_texto.split('º')[0])
+        periodo = int(str(periodo_texto).split('º')[0])
         turno = turno_do_horario(inicio)
 
         for coluna in range(4, 9):
             texto = sheet.cell(linha, coluna).value
-            if not texto or texto == '-':
+            if not texto or str(texto).strip() == '-':
                 continue
-            celula = ler_celula(texto)
+            celula = ler_celula(str(texto))
             if celula is None:
                 print(f"[AVISO] Célula fora do padrão (linha {linha}): {texto}")
                 continue
             nome, professor, sala = celula
-            nome = nome.upper()
-            nome = NOMES_DIFERENTES.get(nome, nome)
+            nome = NOMES_DIFERENTES.get(nome.upper(), nome.upper())
             codigo = codigos.get(nome)
             if codigo is None:
                 print(f"[AVISO] Disciplina da planilha não encontrada no JSON: {nome}")
                 continue
 
-            chave_turma = (codigo, periodo, turno)
+            chave_turma = (codigo, periodo, professor, turno)
             if chave_turma not in turmas:
                 conn.execute("INSERT OR IGNORE INTO professores (nome) VALUES (?)", (professor,))
                 professor_id = conn.execute("SELECT id FROM professores WHERE nome = ?", (professor,)).fetchone()[0]
@@ -127,8 +116,12 @@ def carregar_horarios(conn, caminho, codigos):
                 turmas[chave_turma] = cursor.lastrowid
 
             conn.execute(
-                "INSERT INTO horarios (turma_id, dia_semana, inicio, fim, turno, sala) VALUES (?, ?, ?, ?, ?, ?)",
-                (turmas[chave_turma], coluna - 3, inicio, fim, turno, sala))
+                """
+                INSERT OR IGNORE INTO horarios (turma_id, dia_semana, inicio, fim, turno, sala)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (turmas[chave_turma], coluna - 3, inicio, fim, turno, sala),
+            )
 
     print(f"Planilha processada (semestre {semestre}): {len(turmas)} turmas carregadas.")
 
