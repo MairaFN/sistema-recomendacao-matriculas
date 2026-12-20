@@ -245,6 +245,9 @@ elif pagina == "Resultado":
         melhor_grade = gerar_melhor_grade()
 
         if melhor_grade:
+            if melhor_grade["carga_minima_ajustada"] < melhor_grade["carga_minima_original"]:
+                st.warning(f"A carga horária disponível é de {melhor_grade['carga_minima_ajustada']}h, menor que as {melhor_grade['carga_minima_original']}h mínimas solicitadas. A carga mínima foi ajustada automaticamente.")
+
             st.success("Grade recomendada encontrada!")
             st.subheader("Disciplinas selecionadas")
 
@@ -255,6 +258,13 @@ elif pagina == "Resultado":
                 st.write(f"Carga horária: {disciplina['carga_horaria']}h")
                 st.write(f"Dificuldade: {disciplina['peso']}")
                 st.write(f"Turma: {item['turma'] + 1}")
+                st.write("**Horários:**")
+
+                dias_semana = {1: "Segunda-feira", 2: "Terça-feira", 3: "Quarta-feira", 4: "Quinta-feira", 5: "Sexta-feira"}
+
+                for dia, inicio, fim in item["horarios"]:
+                    nome_dia = dias_semana[dia]
+                    st.write(f"{nome_dia}: {inicio} às {fim}")
 
                 st.divider()
 

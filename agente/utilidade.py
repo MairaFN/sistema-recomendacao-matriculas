@@ -101,6 +101,15 @@ def gerar_melhor_grade():
     obrigatorias_pendentes = historico["obrigatorias_pendentes"]
     
     maior_periodo = max([int(disciplina["periodo"]) for disciplina in disciplinas if disciplina.get("periodo") is not None], default=1)
+
+    carga_disponivel = sum(int(disciplina["carga_horaria"]) for disciplina in disciplinas)
+    carga_minima_original = carga_minima
+
+    if carga_disponivel < carga_minima:
+        carga_minima = carga_disponivel
+
+    if carga_disponivel < carga_maxima:
+        carga_maxima = carga_disponivel
     
     grades = gerar_combinacoes(disciplinas, carga_minima, carga_maxima)
     
@@ -113,5 +122,8 @@ def gerar_melhor_grade():
 
     with open("grade_recomendada.json", "w", encoding="utf-8") as arquivo:
            json.dump(melhor_grade, arquivo, ensure_ascii=False, indent=4)
+
+    melhor_grade["carga_minima_original"] = carga_minima_original
+    melhor_grade["carga_minima_ajustada"] = carga_minima
    
     return melhor_grade
