@@ -1,8 +1,8 @@
 from agente.historico import analisar_historico, normalizar_situacao
 from banco.conexao import obter_conexao
 
-# Retorna os códigos de pré-requisito de uma disciplina
-def buscar_prerequisitos(conn, codigo_disciplina: str) -> list[str]:
+# Busca os pré-requisitos e retorna os que ainda não foram concluídos
+def verificar_prerequisitos(codigo_disciplina: str, concluidas: set[str], conn) -> list[str]:
     linhas = conn.execute(
         """
         SELECT requisito_codigo
@@ -12,24 +12,21 @@ def buscar_prerequisitos(conn, codigo_disciplina: str) -> list[str]:
         """,
         (codigo_disciplina,),
     ).fetchall()
-    return [linha["requisito_codigo"] for linha in linhas]
+    return [
+        linha["requisito_codigo"]
+        for linha in linhas
+        if linha["requisito_codigo"] not in concluidas
+    ]
 
-# Retorna os pré-requisitos que ainda não foram concluídos
-def verificar_prerequisitos(codigo_disciplina: str, concluidas: set[str], conn) -> list[str]:
-    requisitos = buscar_prerequisitos(conn, codigo_disciplina)
-    return [req for req in requisitos if req not in concluidas]
-
-
+# Filtra disciplinas pendentes, valida pré-requisitos
+# Separa elegíveis de bloqueadas, marcando quais estão atrasadas
 def avaliar_disciplinas(
     periodo_atual: int,
     situacoes_por_codigo: dict[str, str] | None = None,
     estudante_id: int | None = None,
     conn=None,
 ) -> dict:
-    """
-    Filtra disciplinas pendentes, valida pré-requisitos e separa
-    elegíveis de bloqueadas, marcando quais estão atrasadas.
-    """
+    
     fechar_aqui = conn is None
     if conn is None:
         conn = obter_conexao()
