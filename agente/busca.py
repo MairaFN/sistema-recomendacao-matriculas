@@ -11,7 +11,7 @@ def horarios_conflitam(horario1, horario2):
     if dia1 != dia2:
         return False
 
-    return inicio1 < fim2 and inicio2 < fim1
+    return inicio1 <= fim2 and inicio2 <= fim1
 
 def verificar_conflitos(novos_horarios, horarios_ocupados):
     for novo in novos_horarios:

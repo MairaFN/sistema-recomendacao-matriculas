@@ -243,7 +243,7 @@ elif pagina == "Resultado":
     aluno = st.text_input("Nome ou matrícula", key="aluno").strip()
 
     if st.button("Gerar grade recomendada"):
-        for chave in [c for c in st.session_state if c.startswith("aceita_")]:
+        for chave in [chaves for chaves in st.session_state if chaves.startswith("aceita_")]:
             del st.session_state[chave]
         st.session_state.grade = gerar_melhor_grade(aluno)
 

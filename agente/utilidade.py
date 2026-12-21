@@ -16,10 +16,7 @@ def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo, bonus_f
     pontuacao = 0
 
     for item in disciplinas:
-
-        pontuacao += bonus_feedback.get(disciplina["codigo"], 0)
-
-        
+    
         disciplina = item["disciplina"]
 
         periodo = int(disciplina.get("periodo") or maior_periodo)
@@ -30,6 +27,7 @@ def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo, bonus_f
         else:
             pontuacao += 500
 
+        pontuacao += bonus_feedback.get(disciplina["codigo"], 0)
         bonus_periodo = (maior_periodo - periodo) * 500
         pontuacao += bonus_periodo
 
@@ -119,8 +117,10 @@ def gerar_melhor_grade(aluno=None):
     grades = gerar_combinacoes(disciplinas, carga_minima, carga_maxima)
     
     if not grades:
-            return None
-        bonus_feedback = calcular_bonus(aluno) if aluno else {}
+        return None
+    
+    bonus_feedback = calcular_bonus(aluno) if aluno else {}
+
     for grade in grades:
       grade["pontuacao"] = calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo, bonus_feedback)
 
