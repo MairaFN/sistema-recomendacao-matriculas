@@ -32,10 +32,10 @@ if "historico" not in st.session_state:
 
 for disciplina in disciplinas:
     codigo = disciplina["codigo"]
-    chave = f"status_{codigo}"
+    st.session_state.historico.setdefault(codigo, "Pendente")
 
-    if chave not in st.session_state:
-        st.session_state[chave] = st.session_state.historico.get(codigo, "Pendente")
+def sincronizar_status(codigo, chave):
+    st.session_state.historico[codigo] = st.session_state[chave]
 
 # 3 - ORGANIZAR DISCIPLINAS ENTRE OBRIGATORIAS E OPTATIVAS 
 if not disciplinas:
@@ -59,6 +59,9 @@ def exibir_disciplina(disciplina):
     nome = disciplina["nome"]
     chave = f"status_{codigo}"
 
+    if chave not in st.session_state:
+        st.session_state[chave] = st.session_state.historico.get(codigo, "Pendente")
+        
     col1, col2 = st.columns([3, 2])
 
     with col1:
@@ -90,8 +93,8 @@ if pagina == "Histórico acadêmico":
                 codigo = disciplina["codigo"]
                 chave = f"status_{codigo}"
 
-                st.session_state[chave] = "Concluída"
                 st.session_state.historico[codigo] = "Concluída"
+                st.session_state[chave] = "Concluída"
             st.rerun()
 
         for disciplina in disciplinas_periodo:
@@ -272,6 +275,7 @@ elif pagina == "Resultado":
             st.subheader("Disciplinas selecionadas")
 
             dias_semana = {1: "Segunda-feira", 2: "Terça-feira", 3: "Quarta-feira", 4: "Quinta-feira", 5: "Sexta-feira"}
+            turno = {0: "Manhã", 1: "Noite"}
 
             for item in melhor_grade["disciplinas"]:
                 disciplina = item["disciplina"]
@@ -279,7 +283,7 @@ elif pagina == "Resultado":
                 st.markdown(f"**{disciplina['nome']}**")
                 st.write(f"Carga horária: {disciplina['carga_horaria']}h")
                 st.write(f"Dificuldade: {disciplina['peso']}")
-                st.write(f"Turma: {item['turma'] + 1}")
+                st.write(f"Turno: {turno[item['turma']]}")
                 st.write("**Horários:**")
 
                 for dia, inicio, fim in item["horarios"]:
