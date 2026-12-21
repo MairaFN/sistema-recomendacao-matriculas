@@ -1,12 +1,14 @@
 import json
 from agente.busca import gerar_combinacoes
+from agente.feedback import calcular_bonus
 
 ARQUIVO_DADOS = "dados_aluno.json"
 ARQUIVO_ANALISADO = "historico_analisado.json"
 ARQUIVO_RESULTADO = "grade_recomendada.json"
 
 # 1 - CALCULAR A PONTUAÇÃO DE UMA GRADE
-def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo):
+def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo, bonus_feedback=None):
+    bonus_feedback = bonus_feedback or {}
 
     disciplinas = grade["disciplinas"]
     carga_horaria = grade["carga_horaria"]
@@ -15,6 +17,9 @@ def calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo):
 
     for item in disciplinas:
 
+        pontuacao += bonus_feedback.get(disciplina["codigo"], 0)
+
+        
         disciplina = item["disciplina"]
 
         periodo = int(disciplina.get("periodo") or maior_periodo)
@@ -86,7 +91,7 @@ def calcular_criterio_blocagem(grade, obrigatorias_pendentes):
     return (periodos_completos, -periodos_parciais, len(grade["disciplinas"]), grade["pontuacao"])
 
 # 3 - ESCOLHER E SALVAR A MELHOR GRADE
-def gerar_melhor_grade():
+def gerar_melhor_grade(aluno=None):
 
     with open(ARQUIVO_DADOS, "r", encoding="utf-8") as arquivo:
         dados_aluno = json.load(arquivo)
@@ -115,8 +120,9 @@ def gerar_melhor_grade():
     
     if not grades:
             return None
+        bonus_feedback = calcular_bonus(aluno) if aluno else {}
     for grade in grades:
-        grade["pontuacao"] = calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo)
+      grade["pontuacao"] = calcular_pontuacao(grade, carga_minima, carga_maxima, maior_periodo, bonus_feedback)
 
     melhor_grade = max(grades, key=lambda grade: calcular_criterio_blocagem(grade, obrigatorias_pendentes))
 

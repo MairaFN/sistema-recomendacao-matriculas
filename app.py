@@ -4,7 +4,7 @@ from banco.conexao import obter_conexao
 import json
 from agente.historico import gerar_historico_analisado
 from agente.utilidade import gerar_melhor_grade
-
+from agente.feedback import registrar_feedback
 st.set_page_config(
     page_title="Sistema de Matrícula",
     layout="wide"
@@ -240,9 +240,15 @@ elif pagina == "Resultado":
 
     st.title("Grade recomendada")
 
-    if st.button("Gerar grade recomendada"):
+    aluno = st.text_input("Nome ou matrícula", key="aluno").strip()
 
-        melhor_grade = gerar_melhor_grade()
+    if st.button("Gerar grade recomendada"):
+        for chave in [c for c in st.session_state if c.startswith("aceita_")]:
+            del st.session_state[chave]
+        st.session_state.grade = gerar_melhor_grade(aluno)
+
+    if "grade" in st.session_state:
+        melhor_grade = st.session_state.grade
 
         if melhor_grade:
             if melhor_grade["carga_minima_ajustada"] < melhor_grade["carga_minima_original"]:
@@ -250,6 +256,8 @@ elif pagina == "Resultado":
 
             st.success("Grade recomendada encontrada!")
             st.subheader("Disciplinas selecionadas")
+
+            dias_semana = {1: "Segunda-feira", 2: "Terça-feira", 3: "Quarta-feira", 4: "Quinta-feira", 5: "Sexta-feira"}
 
             for item in melhor_grade["disciplinas"]:
                 disciplina = item["disciplina"]
@@ -260,15 +268,22 @@ elif pagina == "Resultado":
                 st.write(f"Turma: {item['turma'] + 1}")
                 st.write("**Horários:**")
 
-                dias_semana = {1: "Segunda-feira", 2: "Terça-feira", 3: "Quarta-feira", 4: "Quinta-feira", 5: "Sexta-feira"}
-
                 for dia, inicio, fim in item["horarios"]:
-                    nome_dia = dias_semana[dia]
-                    st.write(f"{nome_dia}: {inicio} às {fim}")
+                    st.write(f"{dias_semana[dia]}: {inicio} às {fim}")
 
+                st.checkbox("Aceito cursar esta disciplina", value=True, key=f"aceita_{disciplina['codigo']}")
                 st.divider()
 
-            st.metric(
-                "Carga horária total", f"{melhor_grade['carga_horaria']}h")
+            st.metric("Carga horária total", f"{melhor_grade['carga_horaria']}h")
+
+            if st.button("Confirmar escolha", type="primary"):
+                recomendadas = [item["disciplina"]["codigo"] for item in melhor_grade["disciplinas"]]
+                aceitas = [codigo for codigo in recomendadas if st.session_state.get(f"aceita_{codigo}", True)]
+
+                if not aluno:
+                    st.error("Informe seu nome ou matrícula para registrar o feedback.")
+                else:
+                    registrar_feedback(aluno, recomendadas, aceitas)
+                    st.success(f"Feedback registrado: {len(aceitas)} aceitas e {len(recomendadas) - len(aceitas)} recusadas.")
         else:
             st.warning("Não foi possível encontrar uma grade.")
