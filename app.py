@@ -232,9 +232,23 @@ elif pagina == "Disponibilidade":
 
             gerar_historico_analisado()
 
-            st.success("Informações salvas com sucesso!")
-            st.download_button(label="Baixar dados coletados", data=json.dumps(dados_aluno, ensure_ascii=False, indent=4), file_name="dados_aluno.json", mime="application/json")
+            with open("justificativas.txt", "r", encoding="utf-8") as arquivo:
+                justificativas = arquivo.read()
 
+            with open("disciplinas_aptas.txt", "r", encoding="utf-8") as arquivo:
+                disciplinas_aptas = arquivo.read()
+
+            st.success("Informações salvas com sucesso!")
+
+            st.subheader("Download dos relatórios")
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.download_button(label="Baixar justificativas", data=justificativas, file_name="justificativas.txt", mime="text/plain")
+
+            with col2:
+                st.download_button(label="Baixar disciplinas aptas", data=disciplinas_aptas, file_name="disciplinas_aptas.txt", mime="text/plain")
+                
 # 6 - PÁGINA DE SAÍDA DO HORÁRIO DO ALUNO 
 elif pagina == "Resultado":
 

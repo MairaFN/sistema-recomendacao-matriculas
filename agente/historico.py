@@ -117,10 +117,11 @@ def gerar_historico_analisado():
         json.dump(dados_analisados, arquivo,ensure_ascii=False, indent=4)
 
     gerar_justificativas_txt(dados_analisados)
-
+    gerar_disciplinas_aptas_txt(dados_analisados)
+    
     return dados_analisados
 
-
+# 6. GERAR DADOS
 def gerar_justificativas_txt(dados_analisados):
 
     linhas = []
@@ -167,3 +168,26 @@ def gerar_justificativas_txt(dados_analisados):
         arquivo.write("\n".join(linhas))
 
     return "justificativas.txt"
+
+def gerar_disciplinas_aptas_txt(dados_analisados):
+
+    linhas = []
+
+    linhas.append("=" * 55)
+    linhas.append("DISCIPLINAS APTAS PARA CURSAR")
+    linhas.append("=" * 55)
+
+    disciplinas = dados_analisados["disciplinas_disponiveis"]
+
+    if not disciplinas:
+        linhas.append("\nNenhuma disciplina apta para cursar no momento.")
+    else:
+        for disciplina in disciplinas:
+            linhas.append(
+                f"\n- {disciplina['nome']} ({disciplina['codigo']})"
+            )
+
+    with open("disciplinas_aptas.txt", "w", encoding="utf-8") as arquivo:
+        arquivo.write("\n".join(linhas))
+
+    return "disciplinas_aptas.txt"
